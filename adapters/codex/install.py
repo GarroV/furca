@@ -100,8 +100,10 @@ def main():
                 else:
                     text = "# " + OWNER + "\n" + text
             outputs[bundle / rel] = text
-            if base == "skills" and source.name == "SKILL.md":
-                outputs[home / "skills" / source.parent.name / "SKILL.md"] = text
+            if base == "skills":
+                # Exposed skills resolve references relative to SKILL.md. Keeping
+                # them only in the runtime bundle leaves installed skills broken.
+                outputs[home / "skills" / source.relative_to(ROOT / "skills")] = text
     for source in definitions:
         fields, body = definition(source.read_text())
         name = fields["name"]
