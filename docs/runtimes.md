@@ -21,6 +21,8 @@ The source workflow and role instructions remain in `skills/`, `templates/` and 
 
 Set common preferences such as language and stand location in the Codex profile. Configure them according to the machine's existing rules before starting a build; installation does not grant permission to start local containers. Channel credentials, when needed, belong in the Codex-local `furca/channel.env` or the existing environment. The adapter does not copy credentials from Claude and never starts a second Telegram listener.
 
+The runtime also includes executable `test/state-format.test.sh`, used by missio with an explicit project path. Its source and installed contents are included in `--check`; missing or changed helpers fail the check. Decision references accept both table rows and Markdown decision sections, while duplicate IDs across the two formats remain invalid.
+
 ## Models and role instructions
 
 Codex model assignments live in its own JSON policy. The initial policy uses GPT-6.1 Sol for the dispatcher recommendation and ordinary worker roles, GPT-6 Luna for the read-only runner, and GPT-6 Astra for hard blocks. These are explicit starting assignments, not measured equivalence to Anthropic models. Model availability and quality must be checked on the account and task.

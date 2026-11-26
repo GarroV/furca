@@ -9,6 +9,13 @@ id_in_list() {
   grep -qxF "$1" <<< "$2"
 }
 
+# Only declaration IDs count; references in a section title do not define IDs.
+defined_decisions() {
+  sed -nE \
+    -e 's/^\| *(D[0-9]{3}) *\|.*/\1/p' \
+    -e 's/^#{1,6}[[:space:]]+(D[0-9]{3})([[:space:]:.].*|$)/\1/p' "$1"
+}
+
 # Прогоняет все проверки ссылочной целостности по одной фикстуре.
 # Завершает весь скрипт (exit 1) при первом найденном нарушении.
 # Прячет трубы, которые разделителями не являются: экранированные (\|) и стоящие
@@ -62,7 +69,7 @@ check_fixture() {
   local task_ids question_ids decision_ids
   task_ids="$(grep -oE '^\| *T[0-9]{3} *\|' "$TASKS" | grep -oE 'T[0-9]{3}' || true)"
   question_ids="$(grep -oE '^\| *Q[0-9]{3} *\|' "$QUESTIONS" | grep -oE 'Q[0-9]{3}' || true)"
-  decision_ids="$(grep -oE '^\| *D[0-9]{3} *\|' "$DECISIONS" | grep -oE 'D[0-9]{3}' || true)"
+  decision_ids="$(defined_decisions "$DECISIONS")"
 
   # id обязан быть один на запись. Пишут в файлы состояния двое: сессия владельца
   # и диспетчер идущей стройки, а «следующий свободный номер» каждый берёт по
@@ -76,8 +83,12 @@ check_fixture() {
   local dup_ids
   for pair in "$TASKS:T" "$QUESTIONS:Q" "$DECISIONS:D"; do
     local file="${pair%:*}" letter="${pair##*:}"
-    dup_ids="$(grep -oE "^\| *${letter}[0-9]{3} *\|" "$file" | grep -oE "${letter}[0-9]{3}" \
-      | sort | uniq -d || true)"
+    if [[ "$letter" == D ]]; then
+      dup_ids="$(defined_decisions "$file" | sort | uniq -d)"
+    else
+      dup_ids="$(grep -oE "^\| *${letter}[0-9]{3} *\|" "$file" | grep -oE "${letter}[0-9]{3}" \
+        | sort | uniq -d || true)"
+    fi
     if [[ -n "$dup_ids" ]]; then
       echo "FAIL: [$FIXTURE] ${file#$FIXTURE/}: один id занят дважды: $(echo "$dup_ids" | tr '\n' ' ')"
       echo "      Так выглядит запись двух сессий сразу: каждая взяла «следующий свободный»"

@@ -42,6 +42,24 @@ with tempfile.TemporaryDirectory() as tmp:
     assert '## Codex models' in config and 'Opus 5.5' not in config
     checker = ['python3',str(root/'adapters/codex/install.py'),'--check']
     run(checker)
+    # Run the installed command referenced by missio against valid and invalid state.
+    import shutil
+    helper = codex/'furca/runtime/test/state-format.test.sh'
+    assert helper.is_file() and os.access(helper, os.X_OK)
+    fixture = home/'state fixture'
+    shutil.copytree(root/'test/fixtures/toy-project', fixture)
+    progress = fixture/'progress.md'
+    progress.write_text(progress.read_text() + '\n2026-07-29 12:00 [setup] Decision D001\n')
+    run(['bash', str(helper), str(fixture)])
+    decisions = fixture/'docs/furca/decisions.md'
+    decisions.write_text('# Decisions\n\n## D001: Test domain\n\n## D002: Short codes\n')
+    run(['bash', str(helper), str(fixture)])
+    decisions.write_text('# Decisions\n\n## D002: Short codes\n')
+    run(['bash', str(helper), str(fixture)], ok=1)
+    saved_helper = helper.read_text()
+    helper.write_text(saved_helper + '\n# drift\n')
+    run(checker, ok=1)
+    helper.write_text(saved_helper)
     hook_config = codex/'hooks.json'
     saved_hooks = hook_config.read_text()
     for mutation in ('matcher','async'):
