@@ -781,6 +781,18 @@ artifex`), а не безымянным агентом общего назнач
 
 ## Шаг 3 — приёмка блока
 
+**Requirement coverage.** Read
+[the coverage procedure](../ordo/references/requirements.md) when the project's
+spec has an acceptance coverage map. Review the exact criteria due in this stage
+against actual evidence in the block file, then run
+`python3 <forge_home>/templates/state/check-requirement-coverage.py <project> --accept --block <name>`.
+For staged work add `--tasks` with cumulative completed/current task IDs due now.
+Missing, failed or stale evidence is not acceptance. A passing link check still
+requires reviewing the observation and revision; it is not a substitute for the
+changed flow. At final spec reconciliation run `--accept` without a block/task
+filter. Legacy packages without a map remain compatible; do not manufacture a
+new full-project documentation task for a small change.
+
 Блок сдан — не значит принят.
 
 **Приёмка начинается с продуктового вопроса и без ответа на него не идёт дальше:

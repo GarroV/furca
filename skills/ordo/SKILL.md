@@ -111,6 +111,13 @@ description: Заводит новый FURCA-проект и ведёт его �
 
 ## Шаг 3 — фаза 1: анкета
 
+**Clarify meaning, not just fields.** Read
+[requirements.md](references/requirements.md) for this phase, the brainstorm and
+the document gate. Resolve materially ambiguous terms with concrete scenarios;
+record settled requirements immediately, including limits and forbidden behavior.
+Reuse existing canonical docs and delegated decisions; do not add an interview to
+a clear small fix or another approval gate.
+
 Модель для этой фазы — роль `intake` из настроек.
 
 1. Если владелец приложил текст (ТЗ, спека, переписка, расшифровка) — **прочитай
@@ -278,6 +285,16 @@ description: Заводит новый FURCA-проект и ведёт его �
 Фаза закончена → запись в журнал + коммит.
 
 ## Шаг 7 — фаза 5: документы и задачи
+
+**Preserve requirements through acceptance.** Fill the acceptance coverage table
+in `spec.md` using [requirements.md](references/requirements.md). Compare it with
+all resolved requirements before approval; link each criterion to its source,
+block, task IDs and meaningful verification. Block contracts reference these IDs
+instead of copying the criteria. Run
+`python3 <forge_home>/templates/state/check-requirement-coverage.py <project>`.
+Inspect its output and the written artifacts; a named skill or a successful
+conversation is not evidence that the documents were saved. Legacy packages can
+adopt this for the changed scope without rewriting their history.
 
 Модель — роль `spec`. Заполняются шаблоны из `<forge_home>/templates/`; секции
 шаблонов не переименовываются и не выбрасываются.

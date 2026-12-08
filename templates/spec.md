@@ -26,6 +26,19 @@ Why the "block" column: the spec, the plan and the block descriptions are writte
 
 <!-- A concrete, checkable list: what must be true for the MVP to count as ready (tests green, the product running on the test platform, the demo mode working, specific scenarios passing a smoke test). Items you can tick off, not general words. -->
 
+## Acceptance coverage
+
+<!-- Follow skills/ordo/references/requirements.md. This table is the canonical
+criterion text; block contracts reference its IDs. Keep resolved limits,
+exceptions, defaults and forbidden behavior. Sources point to existing project
+documents, tasks to tasks.md. Verification names an actual flow/test, not "tests
+green". Fill at least one row; keep both delimiters unchanged. -->
+<!-- furca:acceptance-coverage:v1 -->
+| id | sources | criterion | block | tasks | verification |
+| --- | --- | --- | --- | --- | --- |
+<!-- | AC001 | docs/furca/intake.md | A guest can shorten a valid URL; invalid URLs create no record | api | T001 | Call the endpoint with a valid URL, then an invalid URL; inspect responses and saved records | -->
+<!-- /furca:acceptance-coverage -->
+
 ## What we are NOT doing
 
 <!-- Functionality explicitly excluded from the MVP — so that the building agents do not grow the scope themselves and spend cycles on it. -->
