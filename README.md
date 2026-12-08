@@ -176,6 +176,13 @@ bash test/setup-channel-venv.sh
 
 ### Начать проект
 
+Requirement clarification and acceptance coverage are described in
+[the requirements procedure](skills/ordo/references/requirements.md): resolve
+ambiguous terms with examples, preserve canonical requirements, and link criteria
+to tasks and actual evidence. New packages include the checked map; existing
+packages remain compatible. The procedure documents installation, commands,
+staged acceptance, troubleshooting and the limits of structural validation.
+
 Фраза «новый проект» и описание идеи. Дальше по порядку: анкета (единственная
 часть, где нужен владелец), автоматическое исследование, короткий брейншторм
 только по развилкам, которые исследование вскрыло, и пакет документов: принципы,

@@ -86,6 +86,13 @@ the stand lives, and each block did the obvious thing.
 5. `docs/furca/decisions.md` — what has been decided and why. {{decisions that matter most for this block}}
 6. `tasks.md` — your tasks: {{list of ids}}.
 
+If `spec.md` contains an acceptance coverage map, read the criteria assigned to
+your block and current stage. Reference their IDs in your block contract. Keep the
+exact limits and failure cases; do not replace them with a weaker summary. Record
+each due criterion's actual result and a project-relative Markdown evidence link
+in your block's acceptance evidence table. Do not edit the shared map or claim a
+future-stage criterion passed. The dispatcher reviews and checks those links.
+
 ## Who owns what
 
 - You edit: **your block's code** and **`docs/furca/blocks/{{block name}}.md`**.
