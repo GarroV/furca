@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check opt-in FURCA requirement links; never infer semantic completeness."""
 import argparse
+import json
 from pathlib import Path
 import re
 import sys
@@ -36,6 +37,8 @@ def table(text, start, end, columns):
 
 
 def local_file(root, ref):
+    if not isinstance(ref, str):
+        raise ValueError("expected a project-relative file reference")
     path, _, anchor = ref.partition("#")
     selected = (root / path).resolve()
     if not path or Path(path).is_absolute() or root not in selected.parents:
@@ -47,6 +50,79 @@ def local_file(root, ref):
         if not re.search(r"(?m)^(?:\|\s*|#{1,6}\s+)" + re.escape(anchor) + r"(?=\s*[|:]|\s|$)", text):
             raise ValueError(f"unknown decision: {ref}")
     return selected
+
+
+def consumer_check(root, manifest):
+    """Compare recorded discovery with receipts; metadata is never executed."""
+    root = root.resolve()
+    data = json.loads(local_file(root, manifest).read_text())
+    if not isinstance(data, dict) or data.get("version") != 1:
+        raise ValueError("direct consumers: expected version 1 object")
+
+    def text(value):
+        return isinstance(value, str) and value.strip() and value.strip().lower() not in {"todo", "tbd", "—", "-"}
+
+    revision = data.get("revision")
+    if not text(revision):
+        raise ValueError("direct consumers: missing revision")
+    apis, receipts = data.get("apis"), data.get("receipts")
+    if not isinstance(apis, list) or not apis or not isinstance(receipts, list):
+        raise ValueError("direct consumers: apis and receipts must be lists; apis must be nonempty")
+    runs = {}
+    for run in receipts:
+        if not isinstance(run, dict) or not text(run.get("id")) or run["id"] in runs:
+            raise ValueError("direct consumers: invalid/duplicate receipt id")
+        runs[run["id"]] = run
+    seen = set()
+    for api in apis:
+        if not isinstance(api, dict) or not text(api.get("entry")) or api["entry"] in seen:
+            raise ValueError("direct consumers: invalid/duplicate public entry")
+        seen.add(api["entry"])
+        local_file(root, api["entry"])
+        if "#" in api["entry"]:
+            raise ValueError("public entry must be a file path without anchor")
+        search = api.get("search", {})
+        if not isinstance(search, dict) or not text(search.get("command")):
+            raise ValueError(f"{api['entry']}: missing reproducible search command (data only)")
+        local_file(root, search.get("evidence", ""))
+        consumers = api.get("consumers")
+        if not isinstance(consumers, list):
+            raise ValueError(f"{api['entry']}: missing discovered consumers")
+        found = set()
+        for consumer in consumers:
+            if not isinstance(consumer, dict) or not text(consumer.get("path")):
+                raise ValueError("direct consumers: invalid consumer")
+            path = consumer["path"]
+            if "#" in path:
+                raise ValueError(f"{path}: consumer must be a file path without anchor")
+            if path in found or consumer.get("kind") not in {"production", "test"}:
+                raise ValueError(f"{path}: duplicate consumer or missing production/test kind")
+            found.add(path)
+            local_file(root, path)
+            resolution = consumer.get("resolution", {})
+            if not isinstance(resolution, dict):
+                raise ValueError(f"{path}: invalid resolution")
+            status = resolution.get("status")
+            if status == "non-applicable":
+                reason = resolution.get("reason")
+                if (resolution.get("basis") not in {"unchanged-contract", "removed-import", "documentation-only"}
+                        or not text(reason) or re.search(r"environment|unconfirmed|not.run|not.execut|не запуск|окружени", reason, re.I)):
+                    raise ValueError(f"{path}: non-applicable needs concrete contract basis; environment/unexecuted is incomplete")
+                local_file(root, resolution.get("evidence", ""))
+                continue
+            run_ids = resolution.get("receipts", [])
+            if status != "checked" or not isinstance(run_ids, list) or not run_ids:
+                raise ValueError(f"{path}: run a narrow targeted check and link its passing receipt, or provide justified non-applicable basis")
+            for rid in run_ids:
+                run = runs.get(rid) if isinstance(rid, str) else None
+                if (not run or run.get("status") != "pass" or run.get("executed") is not True
+                        or type(run.get("exit_code")) is not int or run["exit_code"] != 0
+                        or type(run.get("checks")) is not int or run["checks"] < 1
+                        or run.get("revision") != revision or not text(run.get("command"))
+                        or not isinstance(run.get("consumers"), list) or path not in run["consumers"]):
+                    raise ValueError(f"{path}: receipt {rid} must record successful executed targeted checks at {revision}; reason is not execution")
+                local_file(root, run.get("evidence", ""))
+    return "PASS: discovered production/test consumers reconciled with targeted receipts (search/evidence content requires review)"
 
 
 def check(root, accept=False, block=None, tasks=None):
@@ -113,10 +189,13 @@ def main():
     parser.add_argument("--accept", action="store_true")
     parser.add_argument("--block")
     parser.add_argument("--tasks", help="cumulative task IDs due in this stage, comma-separated")
+    parser.add_argument("--consumers", help="project-relative v1 direct-consumer manifest; checked before requirement gate")
     args = parser.parse_args()
     try:
+        if args.consumers:
+            print(consumer_check(args.project, args.consumers))
         print(check(args.project.resolve(), args.accept, args.block, args.tasks))
-    except (ValueError, OSError, UnicodeError) as exc:
+    except (ValueError, OSError, UnicodeError, TypeError, KeyError) as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
     return 0

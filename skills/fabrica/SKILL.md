@@ -794,6 +794,16 @@ artifex`), а не безымянным агентом общего назнач
 
 ## Шаг 3 — приёмка блока
 
+**Focused direct consumers.** For a changed public API, first follow
+[the direct-consumer contract](references/direct-consumers.md). Review discovery
+against the public diff, including production and test importers; retain the
+manifest link in the brief and handover. Run the checker below with
+`--consumers docs/furca/blocks/<name>.consumers.json` before the general gate.
+Every discovered importer needs a concrete successful executed targeted receipt
+or reviewed contract-based N/A. An uncovered consumer returns the block for its
+narrow check; environment-unconfirmed/unexecuted receipts and reason strings do
+not establish execution. Do not compensate with a full suite or execute metadata.
+
 **Requirement coverage.** Read
 [the coverage procedure](../ordo/references/requirements.md) when the project's
 spec has an acceptance coverage map. Review the exact criteria due in this stage

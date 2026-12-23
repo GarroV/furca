@@ -76,6 +76,9 @@ Append-only отмена решений, обработка активных с�
 Границы ограничения блоков, целевые offline-проверки и точечное обновление guard —
 [docs/wave-guard.md](docs/wave-guard.md).
 
+Сверка найденных production/test потребителей изменённого публичного API с
+выполненными targeted checks — [контракт focused приёмки](skills/fabrica/references/direct-consumers.md).
+
 ## Установка
 
 По умолчанию установщик сохраняет прежний путь Claude Code. Для Codex используется
