@@ -22,9 +22,15 @@ class TrackerTests(unittest.TestCase):
             '|---|---|---|---|---|---|---|\n'
             '| T001 | api | — | done | `a | b` and a\\|b | #15 | 1 |\n'
             '| T002 | api | T001 | todo | Own task | example/project#16 | 1 |\n')
+        (self.work / ".furca").mkdir()
+        (self.work / ".furca/tracker.json").write_text(json.dumps(dict(
+            repository="example/project", tracker="example/project", project_label=None)))
         gh = self.work / "gh"
         gh.write_text('''#!/usr/bin/env python3
 import json, os, pathlib, sys
+if sys.argv[1:3] == ["repo", "view"]:
+    print('{"visibility":"PRIVATE"}')
+    sys.exit(0)
 assert sys.argv[1] == "api" and "--paginate" in sys.argv
 assert sys.argv[-1] == "repos/example/project/issues?state=all&per_page=100"
 pathlib.Path(os.environ["GH_CALL"]).write_text(json.dumps(sys.argv[1:]))

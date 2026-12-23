@@ -288,13 +288,18 @@ curl -s "$CHANNEL_URL/healthz"
 в граф это не возвращается. Сбой тихий и выглядит как успех — сводка показывает
 «почти всё сделано», хотя на самом деле диспетчеру нечего раздать.
 
-Если у проекта есть трекер и `gh` доступен, сравни два числа:
+Используй `.furca/tracker.json` по единому контракту
+`<forge_home>/templates/state/tracker-routing.md`: PUBLIC → приватный backlog и
+project-label; PRIVATE → собственный repo. Сравни число `open_issues` из:
 
 ```bash
-gh issue list --state open --limit 200 --json number | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))'
+python3 <forge_home>/templates/state/tracker.py <путь к проекту> summary
 ```
 
-против числа задач графа в статусе не-`done`.
+с числом задач графа в статусе не-`done`. Helper читает все страницы и учитывает
+project-label, поэтому соседние проекты общего backlog не попадают в счётчик.
+UNKNOWN/недоступная visibility или конфигурация — сверка не подтверждена;
+не подставляй remote и не считай весь общий backlog.
 
 - Числа сопоставимы — всё в порядке, отдельной строки в сводке не нужно.
 - **Открытых в трекере кратно больше** — скажи прямо: граф отстал от того, что

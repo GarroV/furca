@@ -1,4 +1,4 @@
-<!-- retro.md — the review of one run: what got in the way of THE SYSTEM building. Filled in at the end of the build, right after the MVP-ready message; placed in docs/furca/retro.md of the project repository. Every item becomes an issue in the backlog of the system's own repository (the one it was installed from) — a retro that produced no issues did not happen. -->
+<!-- retro.md — the review of one run: what got in the way of THE SYSTEM building. Filled in at the end of the build, right after the MVP-ready message; placed in docs/furca/retro.md of the project repository. Every item becomes an issue in the configured tracker of the system (see templates/state/tracker-routing.md) — a retro that produced no issues did not happen. -->
 
 # Run retro
 
@@ -74,8 +74,8 @@
 
 ## Where this goes
 
-Every item above becomes a separate issue in the backlog of **the system's own
-repository** (the one it was installed from), not in the project's repository: it
+Every item above becomes a separate issue in the **configured system tracker** selected from the source checkout
+by `templates/state/tracker-routing.md`, not in the project's repository: it
 is the system being fixed, not the product. Critical things are fixed immediately,
 the rest lives in the backlog. Duplicates are not created — if an issue already
 exists, the table gets a link to it.
