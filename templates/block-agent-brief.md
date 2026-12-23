@@ -172,15 +172,18 @@ future-stage criterion passed. The dispatcher reviews and checks those links.
 - **The project's gates run before you hand the block over, not after.** The
   commands are in `docs/furca/plan.md`, section "Quality gates". A check that is red
   for you will be red at acceptance too — except there it costs a whole round trip.
-- **The dispatcher prepares the test-run environment**, in this copy and in any
-  copy handed to an executor. Nothing to run tests with — tell the dispatcher, do
-  not set up your own: the dependency file and the runner config are shared, and a
-  parallel block would create them at the same time as you. **And do not quietly
-  fall back to a system interpreter or a command you assemble yourself**: on
-  16.09.2026 two blocks ran a whole session that way, green the whole time, while
-  acceptance and CI ran something else entirely. A declared command that will not
-  start is a defect in how your copy was prepared — report it, it is not yours to
-  work around.
+- **Readiness before dispatch:** {{readiness receipt path}} must name this copy,
+  current HEAD and contract, with `ready: true`, successful locked bootstrap,
+  an actually started successful bounded check and active project hooks when present.
+  Commands: {{canonical locked bootstrap argv}}; {{bounded check argv and budget}}.
+  You may repeat this existing locked setup through
+  `python3 <forge_home>/skills/fabrica/worktree-readiness.py <working copy>`.
+  This permission does not include editing manifests, lockfiles or runner config,
+  changing shared services, downloading models or starting a local stand.
+  Missing dependencies or failed setup/check mean unverified: stop dependent work
+  and report the exact failure to the dispatcher. Do not substitute an interpreter,
+  bypass hooks or hand over code as checked. Re-run the declared targeted check
+  after changes; the pre-dispatch receipt only proves the initial environment.
 
 ## Context discipline
 

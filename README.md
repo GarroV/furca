@@ -79,6 +79,9 @@ Append-only отмена решений, обработка активных с�
 Сверка найденных production/test потребителей изменённого публичного API с
 выполненными targeted checks — [контракт focused приёмки](skills/fabrica/references/direct-consumers.md).
 
+Готовность зависимостей и активного pre-push в свежей копии до dispatch —
+[контракт worktree readiness](docs/worktree-readiness.md).
+
 ## Установка
 
 По умолчанию установщик сохраняет прежний путь Claude Code. Для Codex используется
