@@ -9,6 +9,13 @@ id_in_list() {
   grep -qxF "$1" <<< "$2"
 }
 
+# Only declaration IDs count; references in a section title do not define IDs.
+defined_decisions() {
+  sed -nE \
+    -e 's/^\| *(D[0-9]+|D-[0-9a-f]{32}) *\|.*/\1/p' \
+    -e 's/^#{1,6}[[:space:]]+(D[0-9]+|D-[0-9a-f]{32})([[:space:]:.].*|$)/\1/p' "$1"
+}
+
 # Прогоняет все проверки ссылочной целостности по одной фикстуре.
 # Завершает весь скрипт (exit 1) при первом найденном нарушении.
 # Прячет трубы, которые разделителями не являются: экранированные (\|) и стоящие
@@ -62,7 +69,7 @@ check_fixture() {
   local task_ids question_ids decision_ids
   task_ids="$(grep -oE '^\| *T[0-9]{3} *\|' "$TASKS" | grep -oE 'T[0-9]{3}' || true)"
   question_ids="$(grep -oE '^\| *Q[0-9]{3} *\|' "$QUESTIONS" | grep -oE 'Q[0-9]{3}' || true)"
-  decision_ids="$(grep -oE '^\| *D[0-9]{3} *\|' "$DECISIONS" | grep -oE 'D[0-9]{3}' || true)"
+  decision_ids="$(defined_decisions "$DECISIONS")"
 
   # id обязан быть один на запись. Пишут в файлы состояния двое: сессия владельца
   # и диспетчер идущей стройки, а «следующий свободный номер» каждый берёт по
@@ -76,8 +83,12 @@ check_fixture() {
   local dup_ids
   for pair in "$TASKS:T" "$QUESTIONS:Q" "$DECISIONS:D"; do
     local file="${pair%:*}" letter="${pair##*:}"
-    dup_ids="$(grep -oE "^\| *${letter}[0-9]{3} *\|" "$file" | grep -oE "${letter}[0-9]{3}" \
-      | sort | uniq -d || true)"
+    if [[ "$letter" == D ]]; then
+      dup_ids="$(defined_decisions "$file" | sort | uniq -d)"
+    else
+      dup_ids="$(grep -oE "^\| *${letter}[0-9]{3} *\|" "$file" | grep -oE "${letter}[0-9]{3}" \
+        | sort | uniq -d || true)"
+    fi
     if [[ -n "$dup_ids" ]]; then
       echo "FAIL: [$FIXTURE] ${file#$FIXTURE/}: один id занят дважды: $(echo "$dup_ids" | tr '\n' ' ')"
       echo "      Так выглядит запись двух сессий сразу: каждая взяла «следующий свободный»"
@@ -176,7 +187,7 @@ check_fixture() {
       echo "FAIL: [$FIXTURE] найдена ссылка на несуществующее решение $dref"
       exit 1
     fi
-  done < <(grep -ohE 'D[0-9]{3}' "$TASKS" "$QUESTIONS" "$PROGRESS" || true)
+  done < <(grep -ohE '(D[0-9]+|D-[0-9a-f]{32})' "$TASKS" "$QUESTIONS" "$PROGRESS" || true)
 
   # Проверка 4: все id из колонки "зависит от" (tasks.md) существуют в tasks.md
   local tid deps_field deps dep
@@ -372,7 +383,7 @@ check_fixture() {
       echo "FAIL: [$FIXTURE] decisions.md ($did): во второй колонке не дата в формате ГГГГ-ММ-ДД"
       exit 1
     fi
-  done < <(grep -E '^\| *D[0-9]{3} *\|' "$DECISIONS" || true)
+  done < <(grep -E '^\| *(D[0-9]+|D-[0-9a-f]{32}) *\|' "$DECISIONS" || true)
 
   # Проверка 11: зависимость не уходит вперёд по этапам. Граф бывает ссылочно
   # целым, ациклическим и при этом недостижимым: цель первой очереди упирается в

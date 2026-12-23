@@ -31,6 +31,17 @@ Every item carries the stage it belongs to (the "stage" column), if the block is
 | stage | readiness item |
 | --- | --- |
 
+## Acceptance evidence
+
+<!-- Reference the criterion IDs from spec.md without repeating their text.
+Result: pass / fail / unverified. Evidence: existing project-relative Markdown
+file with actual output/observations, revision and scope; separate files with ;.
+For staged work record only the criteria due in the current/completed stages. -->
+<!-- furca:acceptance-evidence:v1 -->
+| id | result | evidence |
+| --- | --- | --- |
+<!-- /furca:acceptance-evidence -->
+
 ## Status
 
 <!-- The block's current status: not_started / in_progress / done / blocked. One line with the date it was last updated. -->

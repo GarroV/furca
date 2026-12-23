@@ -56,6 +56,17 @@ FURCA — система разработки с отдельными интег
   расходятся. Демонстрационные данные в построенных продуктах — всегда
   английские, независимо от этого ключа.
 
+## Идентификаторы решений
+
+Новые решения получают `D-` + UUID4 (32 строчных hex-символа), без общего
+счётчика: `python3 templates/state/new-decision-id.py`. При подготовке проекта
+ordo копирует генератор в `scripts/new-decision-id.py`. Независимые ветки могут
+создавать решения без резервирования номеров. Старые D001 и ссылки сохраняются.
+После слияния проверка проекта `bash scripts/check-state-ids.sh` отклоняет
+дубликаты в таблицах и Markdown-заголовках, включая смешанный формат.
+Подробности совместимости и восстановления —
+[правило ID решений](docs/decisions/2026-12-23-decision-ids.md).
+
 ## Установка
 
 По умолчанию установщик сохраняет прежний путь Claude Code. Для Codex используется
@@ -175,6 +186,13 @@ bash test/setup-channel-venv.sh
 нужно, они нужны модели при подборе команды и читателю репозитория.
 
 ### Начать проект
+
+Requirement clarification and acceptance coverage are described in
+[the requirements procedure](skills/ordo/references/requirements.md): resolve
+ambiguous terms with examples, preserve canonical requirements, and link criteria
+to tasks and actual evidence. New packages include the checked map; existing
+packages remain compatible. The procedure documents installation, commands,
+staged acceptance, troubleshooting and the limits of structural validation.
 
 Фраза «новый проект» и описание идеи. Дальше по порядку: анкета (единственная
 часть, где нужен владелец), автоматическое исследование, короткий брейншторм

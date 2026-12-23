@@ -90,7 +90,11 @@ description: Заводит новый FURCA-проект и ведёт его �
 `decisions.md` — в `docs/furca/`. Копируются как есть, вместе со строками-
 подсказками: их формат разбирают другие команды. Рядом скопируй
 `<forge_home>/templates/state/check-ids.sh` в `scripts/check-state-ids.sh`
-проекта (исполняемым) и добавь в CI проекта шаг `bash scripts/check-state-ids.sh`
+проекта (исполняемым), а `new-decision-id.py` — в `scripts/new-decision-id.py`.
+Новые решения получают ID выводом `python3 scripts/new-decision-id.py`: `D-` +
+UUID4 (32 строчных hex-символа). Старые D001 и ссылки сохраняй. Не выбирай
+максимальный номер по веткам: независимые сессии всё равно могут выдать один номер.
+Добавь в CI проекта шаг `bash scripts/check-state-ids.sh`
 (см. `admissio`): дубль номера из двух параллельных веток git сливает без
 конфликта, а у CI проекта нет checkout'а FURCA.
 
@@ -110,6 +114,13 @@ description: Заводит новый FURCA-проект и ведёт его �
   ответов.
 
 ## Шаг 3 — фаза 1: анкета
+
+**Clarify meaning, not just fields.** Read
+[requirements.md](references/requirements.md) for this phase, the brainstorm and
+the document gate. Resolve materially ambiguous terms with concrete scenarios;
+record settled requirements immediately, including limits and forbidden behavior.
+Reuse existing canonical docs and delegated decisions; do not add an interview to
+a clear small fix or another approval gate.
 
 Модель для этой фазы — роль `intake` из настроек.
 
@@ -279,6 +290,16 @@ description: Заводит новый FURCA-проект и ведёт его �
 
 ## Шаг 7 — фаза 5: документы и задачи
 
+**Preserve requirements through acceptance.** Fill the acceptance coverage table
+in `spec.md` using [requirements.md](references/requirements.md). Compare it with
+all resolved requirements before approval; link each criterion to its source,
+block, task IDs and meaningful verification. Block contracts reference these IDs
+instead of copying the criteria. Run
+`python3 <forge_home>/templates/state/check-requirement-coverage.py <project>`.
+Inspect its output and the written artifacts; a named skill or a successful
+conversation is not evidence that the documents were saved. Legacy packages can
+adopt this for the changed scope without rewriting their history.
+
 Модель — роль `spec`. Заполняются шаблоны из `<forge_home>/templates/`; секции
 шаблонов не переименовываются и не выбрасываются.
 
@@ -386,19 +407,35 @@ description: Заводит новый FURCA-проект и ведёт его �
    этому отчёту приёмка блока сверяет состав прогона, а дописать его в команду
    потом означает, что первые блоки принимались по коду возврата.
    **Заведи единую команду прогона — исполняемый `scripts/check` в репозитории.**
-   Она запускает весь канонический набор (тесты и статические проверки) и пишет
-   машинный отчёт. Приёмка зовёт **её**, а не собирает команду сама; её же зовёт
-   хук и CI. Точка входа одна и лежит в репозитории, а не в README: команда,
+   Она выбирает объявленный профиль и пишет машинный отчёт с профилем и составом.
+   По умолчанию — ограниченный набор для изменения/интеграции. Полный набор
+   integration/coverage/мутаций доступен только явно (`--full`) по отдельному
+   запросу владельца; не привязывается к каждому push, hook или расписанию.
+   Точка входа одна, составы разные по цели; команда лежит в репозитории, а не в README:
    описанная прозой, живёт ровно до первого читателя, который прочитал невнимательно.
    Проект на Windows добавляет рядом `scripts/check.ps1` — важна объявленность
    точки входа, а не имя оболочки.
 
-   **Поставь хук `pre-push`, который зовёт эту же команду.** Хук кладётся в
+   **Pre-push использует дешёвый профиль или готовое доказательство нужной ревизии.**
+   Полный аудит и мутации в hook запрещены. Хук кладётся в
    `.githooks/pre-push` и включается одной строкой `git config core.hooksPath
    .githooks` — так он попадает в репозиторий и достаётся следующему человеку, а
    не остаётся в `.git/hooks` на одной машине. **Хук обязан падать, когда
    инструмента нет**, а не пропускать проверку: молча пропущенный гейт не
    отличается от пройденного.
+
+   Минимальный шаблон — `templates/pre-push-bounded.sh`: проверяет только исходящий
+   diff и секреты, не выдаёт это за тесты продукта. Если проекту нужен иной
+   дешёвый профиль/проверка готового evidence, это объявляется явно; существующие
+   guards production и внешних отправок сохраняются.
+
+   **Объяви бюджет и три уровня проверок**: изменённый путь/ближайший отказ,
+   ограниченная интеграция, отдельный тяжёлый прогон. Обычный CI — PR в default
+   branch и push только в default branch, без дубликата на все feat/* ветки;
+   concurrency отменяет устаревшую проверку, каждая job имеет измеренный timeout.
+   Документация не запускает тесты базы; функциональный контент не исключается
+   по расширению. Фильтры не оставляют required checks в pending. Суммируются
+   минуты всех jobs, не только wall time. Канон — dotfiles/docs/checks-policy.md.
 
    Почему здесь, а не в стройке: сейчас нарушений ноль и включение стоит строку
    в конфиге; на готовой базе то же включение стоит разбор сотен нарушений и

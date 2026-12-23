@@ -102,4 +102,5 @@ for doc in "$SPEC" "$PLAN"; do
   done < <(grep -E '^## ' "$doc" || true)
 done
 
+python3 "$FURCA_HOME/templates/state/check-requirement-coverage.py" "$PROJECT"
 echo "PASS: пакет согласован ($PROJECT)"
