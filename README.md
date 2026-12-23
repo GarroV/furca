@@ -67,6 +67,8 @@ ordo копирует генератор в `scripts/new-decision-id.py`. Нез
 Подробности совместимости и восстановления —
 [правило ID решений](docs/decisions/2026-12-23-decision-ids.md).
 
+Проверка собственной issue каждой строки графа описана в [docs/tracker-issues.md](docs/tracker-issues.md).
+
 ## Установка
 
 По умолчанию установщик сохраняет прежний путь Claude Code. Для Codex используется

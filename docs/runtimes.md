@@ -23,6 +23,8 @@ Set common preferences such as language and stand location in the Codex profile.
 
 The runtime also includes executable `test/state-format.test.sh`, used by missio with an explicit project path. Its source and installed contents are included in `--check`; missing or changed helpers fail the check. Decision references accept legacy numeric IDs and new `D-` + UUID4 hex IDs in both table rows and Markdown decision sections, while duplicate IDs across the two formats remain invalid. The runtime templates include `new-decision-id.py`; existing state is not renumbered. Task and question table rows must match their header column count; escaped pipes and pipes inside inline code do not split columns. Stage comparisons use the same pipe handling for both the task and its dependencies.
 
+The runtime templates also include the opt-in read-only [tracker identity gate](tracker-issues.md), `check-tracker-issues.py`. Ordo requires it after mirroring, and fabrica before changing tracker issues through graph links. Offline state validation does not contact GitHub.
+
 ## Models and role instructions
 
 Codex model assignments live in its own JSON policy. The initial policy uses GPT-6.1 Sol for the dispatcher recommendation and ordinary worker roles, GPT-6 Luna for the read-only runner, and GPT-6 Astra for hard blocks. These are explicit starting assignments, not measured equivalence to Anthropic models. Model availability and quality must be checked on the account and task.
