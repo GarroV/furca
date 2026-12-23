@@ -90,7 +90,11 @@ description: Заводит новый FURCA-проект и ведёт его �
 `decisions.md` — в `docs/furca/`. Копируются как есть, вместе со строками-
 подсказками: их формат разбирают другие команды. Рядом скопируй
 `<forge_home>/templates/state/check-ids.sh` в `scripts/check-state-ids.sh`
-проекта (исполняемым) и добавь в CI проекта шаг `bash scripts/check-state-ids.sh`
+проекта (исполняемым), а `new-decision-id.py` — в `scripts/new-decision-id.py`.
+Новые решения получают ID выводом `python3 scripts/new-decision-id.py`: `D-` +
+UUID4 (32 строчных hex-символа). Старые D001 и ссылки сохраняй. Не выбирай
+максимальный номер по веткам: независимые сессии всё равно могут выдать один номер.
+Добавь в CI проекта шаг `bash scripts/check-state-ids.sh`
 (см. `admissio`): дубль номера из двух параллельных веток git сливает без
 конфликта, а у CI проекта нет checkout'а FURCA.
 

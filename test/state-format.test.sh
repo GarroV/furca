@@ -12,8 +12,8 @@ id_in_list() {
 # Only declaration IDs count; references in a section title do not define IDs.
 defined_decisions() {
   sed -nE \
-    -e 's/^\| *(D[0-9]{3}) *\|.*/\1/p' \
-    -e 's/^#{1,6}[[:space:]]+(D[0-9]{3})([[:space:]:.].*|$)/\1/p' "$1"
+    -e 's/^\| *(D[0-9]+|D-[0-9a-f]{32}) *\|.*/\1/p' \
+    -e 's/^#{1,6}[[:space:]]+(D[0-9]+|D-[0-9a-f]{32})([[:space:]:.].*|$)/\1/p' "$1"
 }
 
 # Прогоняет все проверки ссылочной целостности по одной фикстуре.
@@ -161,7 +161,7 @@ check_fixture() {
       echo "FAIL: [$FIXTURE] найдена ссылка на несуществующее решение $dref"
       exit 1
     fi
-  done < <(grep -ohE 'D[0-9]{3}' "$TASKS" "$QUESTIONS" "$PROGRESS" || true)
+  done < <(grep -ohE '(D[0-9]+|D-[0-9a-f]{32})' "$TASKS" "$QUESTIONS" "$PROGRESS" || true)
 
   # Проверка 4: все id из колонки "зависит от" (tasks.md) существуют в tasks.md
   local tid deps_field deps dep
@@ -357,7 +357,7 @@ check_fixture() {
       echo "FAIL: [$FIXTURE] decisions.md ($did): во второй колонке не дата в формате ГГГГ-ММ-ДД"
       exit 1
     fi
-  done < <(grep -E '^\| *D[0-9]{3} *\|' "$DECISIONS" || true)
+  done < <(grep -E '^\| *(D[0-9]+|D-[0-9a-f]{32}) *\|' "$DECISIONS" || true)
 
   # Проверка 11: зависимость не уходит вперёд по этапам. Граф бывает ссылочно
   # целым, ациклическим и при этом недостижимым: цель первой очереди упирается в
