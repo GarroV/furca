@@ -67,6 +67,9 @@ ordo копирует генератор в `scripts/new-decision-id.py`. Нез
 Подробности совместимости и восстановления —
 [правило ID решений](docs/decisions/2026-12-23-decision-ids.md).
 
+Append-only отмена решений, обработка активных ссылок задач и исторические
+исключения — [контракт отмены](docs/decision-cancellation.md).
+
 Маршрутизация PUBLIC → приватный backlog с project-label, PRIVATE → собственный repo
 и проверка собственной issue каждой строки графа описаны в [docs/tracker-issues.md](docs/tracker-issues.md).
 

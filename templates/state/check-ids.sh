@@ -34,4 +34,9 @@ for pair in "$TASKS:T" "$QUESTIONS:Q" "$DECISIONS:D"; do
     echo "      progress.md, CHANGELOG.md)."
   fi
 done
+# New project copies keep this helper beside the standalone ID checker.
+helper="$(cd "$(dirname "$0")" && pwd)/check-decision-links.py"
+if [[ -f "$TASKS" && -f "$DECISIONS" ]]; then
+  python3 "$helper" "$TASKS" "$DECISIONS" || status=1
+fi
 exit "$status"

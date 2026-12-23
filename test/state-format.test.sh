@@ -196,6 +196,9 @@ check_fixture() {
     fi
   done < <(grep -ohE '(D[0-9]+|D-[0-9a-f]{32})' "$TASKS" "$QUESTIONS" "$PROGRESS" || true)
 
+  # Explicit append-only cancellation links; historical prose is not interpreted.
+  python3 "$FURCA_HOME/templates/state/check-decision-links.py" "$TASKS" "$DECISIONS"
+
   # Проверка 4: все id из колонки "зависит от" (tasks.md) существуют в tasks.md
   local tid deps_field deps dep
   while IFS= read -r row; do

@@ -5,6 +5,8 @@
 
 stage: the number of the wave in which the task is done (1, 2, 3…), or "—" if the product is built in one pass. A stage is something that must work end to end — "the month is calculated in the browser" — not "block api is finished". Why it has to be machine-readable: without it a graph passes the integrity check and is still unreachable — the goal of the first wave depends on a task from the fourth, and only a person holding the waves in their head can see it. The rule that then gets checked: a task may not depend on a task from a later stage. Use the same number as the stage marks on the Definition of Done items in the block description. A `|` inside the task text must be escaped as `\|` (or avoided): an unescaped one adds a column and shifts issue and stage, and the state check refuses such a row. -->
 
+<!-- A plain decision reference in a task is active, regardless of task status. For an explicitly cancelled decision remove/update it, or replace that occurrence with [historical:D001:concrete reason this is historical and no longer constrains execution]. An exception covers only that occurrence, needs human review of its rationale, and must never be added automatically. -->
+
 | id | block | depends on | status | task | issue | stage |
 |---|---|---|---|---|---|---|
 <!-- | T001 | api | — | todo | Example: design the database schema | #12 | 1 | -->
