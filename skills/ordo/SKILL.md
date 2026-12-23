@@ -420,9 +420,13 @@ adopt this for the changed scope without rewriting their history.
 
    **Pre-push использует дешёвый профиль или готовое доказательство нужной ревизии.**
    Полный аудит и мутации в hook запрещены. Хук кладётся в
-   `.githooks/pre-push` и включается одной строкой `git config core.hooksPath
-   .githooks` — так он попадает в репозиторий и достаётся следующему человеку, а
-   не остаётся в `.git/hooks` на одной машине. **Хук обязан падать, когда
+   `.githooks/pre-push`. Вместе с ним admissio создаёт контракт
+   `.furca/worktree-setup.json`; до dispatch helper
+   `python3 <forge_home>/skills/fabrica/worktree-readiness.py <копия>` выполняет
+   locked setup, реально запускает bounded check и проверяет local hooksPath.
+   Активация `.githooks` независима от prepare/ignoreScripts; чужой hooksPath
+   сохраняется и даёт non-ready до явной композиции. Формат и receipt —
+   `<forge_home>/skills/fabrica/references/worktree-readiness.md`. **Хук обязан падать, когда
    инструмента нет**, а не пропускать проверку: молча пропущенный гейт не
    отличается от пройденного.
 

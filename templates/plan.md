@@ -49,3 +49,19 @@ Every contract has an executable check on BOTH sides: the consumer verifies that
 ## Risks
 
 <!-- Risk → mitigation. What can go wrong when integrating blocks, in the choice of stack, during deployment — and what to do if it happens. -->
+
+## Fresh worktree setup
+
+<!-- Fill from this project's canonical locked setup. Create tracked
+.furca/worktree-setup.json with lockfiles (nonempty tracked relative paths),
+bootstrap and check (explicit argv arrays), timeoutSeconds (integer 1..480 per
+command). Check must actually use installed dependencies and be bounded, not a
+full suite. Before dispatch run python3
+<forge_home>/skills/fabrica/worktree-readiness.py <copy>; require ready=true
+receipt including actually started successful check and active local project
+hooks independent of prepare/ignoreScripts. Preserve foreign hooks: non-ready
+until explicit safe composition. See skills/fabrica/references/worktree-readiness.md. -->
+
+| Setup contract | Locked bootstrap | Bounded check / budget | Receipt |
+|---|---|---|---|
+| `.furca/worktree-setup.json` | [project argv] | [project argv / seconds] | [per-copy absolute-git-dir/furca-readiness.json] |
