@@ -21,7 +21,7 @@ The source workflow and role instructions remain in `skills/`, `templates/` and 
 
 Set common preferences such as language and stand location in the Codex profile. Configure them according to the machine's existing rules before starting a build; installation does not grant permission to start local containers. Channel credentials, when needed, belong in the Codex-local `furca/channel.env` or the existing environment. The adapter does not copy credentials from Claude and never starts a second Telegram listener.
 
-The runtime also includes executable `test/state-format.test.sh`, used by missio with an explicit project path. Its source and installed contents are included in `--check`; missing or changed helpers fail the check. Decision references accept legacy numeric IDs and new `D-` + UUID4 hex IDs in both table rows and Markdown decision sections, while duplicate IDs across the two formats remain invalid. The runtime templates include `new-decision-id.py`; existing state is not renumbered.
+The runtime also includes executable `test/state-format.test.sh`, used by missio with an explicit project path. Its source and installed contents are included in `--check`; missing or changed helpers fail the check. Decision references accept legacy numeric IDs and new `D-` + UUID4 hex IDs in both table rows and Markdown decision sections, while duplicate IDs across the two formats remain invalid. The runtime templates include `new-decision-id.py`; existing state is not renumbered. Task and question table rows must match their header column count; escaped pipes and pipes inside inline code do not split columns. Stage comparisons use the same pipe handling for both the task and its dependencies.
 
 ## Models and role instructions
 
