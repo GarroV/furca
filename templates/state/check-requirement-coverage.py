@@ -42,7 +42,7 @@ def local_file(root, ref):
         raise ValueError(f"expected a project-relative file: {ref}")
     if not selected.is_file() or not selected.read_text().strip():
         raise ValueError(f"missing or empty file: {ref}")
-    if re.fullmatch(r"D\d+", anchor):
+    if re.fullmatch(r"D(?:\d+|-[0-9a-f]{32})", anchor):
         text = selected.read_text()
         if not re.search(r"(?m)^(?:\|\s*|#{1,6}\s+)" + re.escape(anchor) + r"(?=\s*[|:]|\s|$)", text):
             raise ValueError(f"unknown decision: {ref}")

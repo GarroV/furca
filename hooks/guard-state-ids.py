@@ -33,12 +33,8 @@ import sys
 from pathlib import Path
 
 #: Файлы, где id раздаются. `progress.md` сюда не входит: в нём id только
-#: упоминаются, а раздаются в таблицах.
+#: упоминаются, а раздаются в таблицах и заголовках решений.
 ID_FILES = ("tasks.md", "questions.md", "decisions.md")
-
-#: Строка таблицы, объявляющая id: `| T074 | …`. Упоминание в тексте (в колонке
-#: «зависит от», в журнале) под это не подходит — и не должно.
-ID_ROW = re.compile(r"^\| *([TQD][0-9]{3}) *\|", re.MULTILINE)
 
 EDIT_TOOLS = ("Edit", "MultiEdit", "Write", "NotebookEdit")
 
@@ -52,7 +48,9 @@ def load_keep_building():
 
 
 def declared_ids(text: str) -> list[str]:
-    return ID_ROW.findall(text or "")
+    text = re.sub(r"<!--.*?-->", "", text or "", flags=re.S)
+    pattern = r"^(?:\| *(?P<row>[TQ][0-9]{3}|D[0-9]+|D-[0-9a-f]{32}) *\||#{1,6}\s+(?P<section>D[0-9]+|D-[0-9a-f]{32})(?=[\s:.]|$))"
+    return [m.group("row") or m.group("section") for m in re.finditer(pattern, text, re.M)]
 
 
 def added_ids(data: dict) -> list[str]:
@@ -94,6 +92,9 @@ def self_duplicates(data: dict) -> list[str]:
 
 
 def next_free(existing: list[str], letter: str) -> str:
+    if letter == "D":
+        from uuid import uuid4
+        return "D-" + uuid4().hex
     numbers = [int(i[1:]) for i in existing if i.startswith(letter)]
     return f"{letter}{(max(numbers) + 1) if numbers else 1:03d}"
 
@@ -170,7 +171,7 @@ def main() -> int:
             f"В правке {target.name} один id объявлен дважды: {', '.join(twins)}.\n"
             "Строка таблицы — это запись, а не текст: два одинаковых номера дают две "
             "разные записи под одним именем, и все ссылки на них потом читаются, но "
-            "ведут не туда. Проверка целостности такой файл считает здоровым."
+            "ведут не туда. Проверка уникальности отклоняет такой файл."
         )
         return 0
 
@@ -181,7 +182,7 @@ def main() -> int:
             "Так выглядит запись двух сессий сразу: каждая взяла «следующий свободный» "
             "по своему состоянию файла. После слияния ссылки разрешаются — но не туда "
             f"(06.09.2026 так разъехались D032 и T074 на живом проекте).\n"
-            f"Перечитай файл и возьми следующий свободный номер — сейчас это "
+            f"Перечитай файл и используй новый id — например "
             f"{next_free(existing, letter)}."
         )
         return 0
@@ -191,7 +192,7 @@ def main() -> int:
         inform(
             f"В этом проекте идёт стройка, и ведёт её другая сессия ({owner[:8]}…). "
             f"Файлы состояния сейчас пишут двое.\n"
-            "Номер для новой записи бери, перечитав файл прямо перед записью, а не из "
+            "Для решений используй D- + UUID4 (32 hex). Номер T/Q бери, перечитав файл перед записью, а не из "
             "памяти: диспетчер мог завести свои записи минуту назад. После слияния "
             "веток блоков прогоняй test/state-format.test.sh — столкнувшиеся id ловит он."
         )
