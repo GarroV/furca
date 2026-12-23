@@ -6,8 +6,8 @@
 (`artifex`) с незаполненным `{{…}}` (#155) — диспетчер заполняет шаблон руками, и
 пропущенное поле молча доезжало до агента (`{{port range}}` вместо портов).
 Второй: волна, все задачи которой помечены блоком
-`chores`, — то есть заход, который построит оснастку вместо продукта. Короткие
-роли (`SHORT_ROLES`) волной не считаются: они живут минуты, а `norma` ещё и
+`chores`, — то есть заход, который построит оснастку вместо продукта. Общие и короткие
+роли волной не считаются: они живут минуты, а `norma` ещё и
 единственная, кем закрывается сверка экрана. Третий — потолок ширины волны и
 сторож памяти (14.10.2026).
 
@@ -32,6 +32,7 @@
 единственное, что он говорит, когда не отказывает.
 """
 
+from datetime import datetime
 import importlib.util
 import json
 import subprocess
@@ -43,10 +44,9 @@ from pathlib import Path
 # Инструменты запуска субагента: харнесс зовёт их по-разному в разных версиях.
 AGENT_TOOLS = ("Agent", "Task")
 
-# Роли, которые волной не считаются: они живут минуты и не строят блок.
-#
-# Список закрытый, а не «всё кроме artifex»: незнакомая роль считается блоком.
-SHORT_ROLES = ("norma", "optio", "exploratio")
+# Реестр блок-ролей: artifex и его hard-вариант (docs/runtimes.md).
+# Общие и неизвестные роли не являются экземплярами стройки.
+BLOCK_ROLES = frozenset(("artifex", "artifex-hard"))
 
 
 def load_keep_building():
@@ -81,17 +81,58 @@ def setting(name: str):
     return None
 
 
-def live_block_copies(root) -> int:
-    """Рабочие копии репозитория, кроме основной: каждая — живой или несданный блок."""
+def task_blocks(root):
+    """Принятый граф: id → (блок, статус), первые четыре колонки стабильны."""
+    try:
+        text = (Path(root) / "tasks.md").read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    return {tid: (block.strip(), status.strip()) for tid, block, status in re.findall(
+        r"^\|\s*(T\d{3,})\s*\|([^|]*)\|[^|]*\|([^|]*)\|", text, re.M)}
+
+
+def live_block_copies(root):
+    """Копии блоков текущей волны, подтверждённые графом и конвенцией fabrica.
+
+    Само наличие git worktree (или совпадение префикса имени) не означает,
+    что здесь идёт блок. Принятые/отменённые блоки граф больше не занимает.
+    """
+    active = {block for block, status in task_blocks(root).values()
+              if status == "in_progress" and block != CHORES_BLOCK}
     out = subprocess.run(["git", "-C", str(root), "worktree", "list", "--porcelain"],
-                         capture_output=True, text=True, timeout=10).stdout
-    # Блоком считается только копия вида `<репозиторий>-<блок>`: соседние копии
-    # владельца (рабочие пространства оркестратора, вторые окна) блоками не
-    # являются, и раньше съедали предел волны — 25.10.2026 копия Orca занимала
-    # третий слот из трёх.
-    prefix = Path(str(root)).resolve().name + "-"
-    paths = [line[len("worktree "):] for line in out.splitlines() if line.startswith("worktree ")]
-    return sum(1 for p in paths[1:] if Path(p).name.startswith(prefix))
+                         capture_output=True, text=True, timeout=10)
+    if out.returncode:
+        return set()
+    blocks = set()
+    for entry in out.stdout.strip().split("\n\n"):
+        fields = dict(line.split(" ", 1) for line in entry.splitlines() if " " in line)
+        path = Path(fields.get("worktree", ""))
+        branch = fields.get("branch", "").removeprefix("refs/heads/feat/")
+        if (branch in active and fields.get("branch") == "refs/heads/feat/" + branch
+                and path.resolve() != Path(root).resolve()
+                and path.name == Path(root).name + "-" + branch and path.is_dir()):
+            blocks.add(branch)
+    return blocks
+
+
+def active_project(kb, payload):
+    """Только явный cwd и свежий маркер этой сессии; промпт не источник проекта."""
+    cwd, session = payload.get("cwd"), payload.get("session_id")
+    if not isinstance(cwd, str) or not cwd or not isinstance(session, str) or not session:
+        return None
+    root = kb.project_root(cwd)
+    marker = kb.read_marker(kb.marker_path(root))
+    if (not isinstance(marker, dict) or marker.get("session_id") != session
+            or marker.get("project") != str(root) or marker.get("released_at")
+            or marker.get("released_reason")):
+        return None
+    try:
+        age = datetime.now() - datetime.fromisoformat(marker["started_at"])
+        if age.total_seconds() < 0 or age > kb.MARKER_MAX_AGE:
+            return None
+    except (KeyError, TypeError, ValueError):
+        return None
+    return root
 
 
 def free_memory_pct():
@@ -114,8 +155,7 @@ def launched_role(payload: dict) -> str:
 
     Это не роль вызывающего (её знает `guard-image-reads.py`), а поле
     `subagent_type` в параметрах самого вызова: харнесс кладёт туда имя роли,
-    которую просят поднять. Нет поля — пустая строка, и такой запуск считается
-    блоком: молчаливое расширение волны хуже лишней строчки в предупреждении.
+    которую просят поднять. Нет поля — пустая строка: принадлежность к стройке не доказана.
     """
     tool_input = payload.get("tool_input")
     if not isinstance(tool_input, dict):
@@ -126,7 +166,7 @@ def launched_role(payload: dict) -> str:
 
 # Незаполненное поле шаблона брифа: `{{port range}}`, `{{language}}`.
 PLACEHOLDER = re.compile(r"\{\{[^{}\n]*[^{}\n\W\d_][^{}\n]*\}\}")
-BLOCK_ROLE = "artifex"
+
 
 
 def unfilled_placeholders(payload: dict):
@@ -214,11 +254,11 @@ def main() -> int:
         return 0
     if not isinstance(payload, dict) or payload.get("tool_name") not in AGENT_TOOLS:
         return 0
-    if launched_role(payload) in SHORT_ROLES:
+    if launched_role(payload) not in BLOCK_ROLES:
         return 0
 
     # Только блок-агент: в чужих запусках `{{…}}` может быть обычным текстом.
-    if launched_role(payload) == BLOCK_ROLE:
+    if launched_role(payload) in BLOCK_ROLES:
         left = unfilled_placeholders(payload)
         if left:
             deny("В брифе блок-агента остались незаполненные поля: "
@@ -229,11 +269,10 @@ def main() -> int:
 
     try:
         kb = load_keep_building()
-        root = kb.project_root(payload.get("cwd") or os.getcwd())
-        marker = kb.read_marker(kb.marker_path(root))
+        root = active_project(kb, payload)
     except Exception:
         return 0
-    if not marker:
+    if root is None:
         return 0
 
     if all_tasks_are_chores(payload, root):
@@ -247,13 +286,17 @@ def main() -> int:
         return 0
 
     limit = int(setting("max_parallel_blocks") or DEFAULT_MAX_PARALLEL_BLOCKS)
-    copies = live_block_copies(root)
+    active = live_block_copies(root)
+    tasks = task_blocks(root)
+    requested = {tasks[tid][0] for tid in brief_task_ids(payload) if tid in tasks}
+    # Копия запускаемого блока могла быть создана до вызова Agent: не считать
+    # её второй раз. Неизвестный блок всё равно занимает один новый слот.
+    copies = len(active | requested) if requested else len(active) + 1
     if copies > limit:
-        deny(f"Живых копий блоков {copies}, а на этой машине можно не больше {limit} "
+        deny(f"Блоков с учётом запуска {copies}, а на этой машине можно не больше {limit} "
              "(`max_parallel_blocks` в профиле). 14.10.2026 волна из шести блоков на "
              "Маке с 16 ГБ съела всю память и 20 ГБ свопа — машина встала и ушла в "
-             "перезагрузку. Сначала прими или убери сданные блоки (`git worktree "
-             "remove`), потом запускай следующий.")
+             "перезагрузку. Сначала дождись сдачи и отрази её в tasks.md, потом запускай следующий.")
         return 0
     free = free_memory_pct()
     if free is not None and free < MIN_FREE_MEMORY_PCT:

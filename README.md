@@ -69,6 +69,9 @@ ordo копирует генератор в `scripts/new-decision-id.py`. Нез
 
 Проверка собственной issue каждой строки графа описана в [docs/tracker-issues.md](docs/tracker-issues.md).
 
+Границы ограничения блоков, целевые offline-проверки и точечное обновление guard —
+[docs/wave-guard.md](docs/wave-guard.md).
+
 ## Установка
 
 По умолчанию установщик сохраняет прежний путь Claude Code. Для Codex используется

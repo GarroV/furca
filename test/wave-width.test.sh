@@ -80,7 +80,7 @@ call_guard "$p"
 expect_silent "стройки нет — запуск агентов владельца не наше дело"
 
 b="$(make_project build)"
-python3 "$KEEP" --start "$b" > /dev/null
+python3 "$KEEP" --start "$b" s1 > /dev/null
 call_guard "$b" "твои задачи: T001" "artifex" "Bash"
 expect_silent "не запуск агента — сторож молчит"
 
@@ -117,7 +117,7 @@ echo
 echo "содержание волны: блок-агент не запускается на одних служебных задачах"
 
 c="$(make_project chores)"
-python3 "$KEEP" --start "$c" > /dev/null
+python3 "$KEEP" --start "$c" s1 > /dev/null
 printf '| id | блок | зависит от | статус | задача |\n|---|---|---|---|---|\n| T010 | chores | — | todo | Планка числа тестов |\n| T011 | chores | — | todo | Срезать журналы блоков |\n| T012 | core | — | todo | Экран заполнения |\n' > "$c/tasks.md"
 
 call_guard "$c" "твои задачи: T010, T011"
@@ -137,7 +137,7 @@ call_guard "$c" "твои задачи: T010, T011" "norma"
 expect_silent "короткая роль на служебной задаче — это не волна"
 
 call_guard "$c" "твои задачи: T010, T011" "none"
-expect_deny "роль не названа — считается блоком, как раньше"
+expect_silent "роль не названа — принадлежность к стройке не доказана"
 
 echo
 echo "бриф блок-агента: незаполненные {{…}} не доезжают до агента (#155)"
@@ -157,7 +157,7 @@ expect_allow "многоточие в комментарии шаблона — 
 call_guard "$p" "порты: {{port range}}"
 expect_deny "отказ не зависит от того, идёт ли стройка"
 call_guard "$b" "пример шаблона: {{x}}" "general-purpose"
-expect_allow "не блок-агент с {{x}} в тексте — запуск разрешён"
+expect_silent "общий агент с {{x}} в тексте — сторож молчит"
 call_guard "$b" "пример шаблона: {{x}}" "optio"
 expect_silent "короткая роль с {{x}} — сторож молчит"
 
@@ -182,14 +182,15 @@ printf 'мусор' | python3 "$GUARD" >/dev/null 2>&1
 (( $? == 0 )) && ok "мусор на входе — выход 0" || bad "мусор валит сторожа"
 echo "ширина волны: не больше max_parallel_blocks живых копий (14.10.2026 шесть блоков положили машину)"
 w="$(make_project width)"
-python3 "$KEEP" --start "$w" > /dev/null
+python3 "$KEEP" --start "$w" s1 > /dev/null
+printf '| T001 | a | — | in_progress | Работа |\n| T002 | b | — | in_progress | Работа |\n| T003 | c | — | todo | Работа |\n' > "$w/tasks.md"
 git -C "$w" worktree add -q "$WORK/width-a" -b feat/a 2>/dev/null
 git -C "$w" worktree add -q "$WORK/width-b" -b feat/b 2>/dev/null
 call_guard "$w"
-expect_allow "две копии при пределе 2 — блок пускается"
+expect_allow "два активных блока при пределе 2 — продолжение блока разрешено"
 git -C "$w" worktree add -q "$WORK/width-c" -b feat/c 2>/dev/null
-call_guard "$w"
-expect_deny "третья копия при пределе 2 — отказ"
+call_guard "$w" "твои задачи: T003"
+expect_deny "запуск третьего блока при пределе 2 — отказ"
 call_guard "$w" "сверь экран" "norma"
 expect_silent "короткая роль ширину волны не занимает"
 
