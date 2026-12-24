@@ -1,296 +1,300 @@
 ---
 name: missio
-description: Раскатывает согласованный MVP FURCA-проекта на целевую площадку из анкеты — сверяет доступы фактическим смоуком, дособирает недостающие вместе с владельцем, разворачивает, проверяет продукт на самой площадке и записывает результат в журнал и CHANGELOG. Раскатка выполняется только после явного «да» владельца в этом же разговоре: никогда сама, никогда по расписанию, никогда «раз тесты зелёные». Триггеры (RU) "раскатай", "задеплой", "выложи на сервер", "раскатка на целевую площадку", "forge deploy". Триггеры (EN) "deploy it", "deploy to the target platform", "roll it out", "forge deploy".
+description: Deploys an approved FURCA project MVP to the target platform recorded in the intake — verifies access with actual smoke checks, works with the owner to obtain missing access, deploys, checks the product on the target itself, and records the outcome in the progress log and CHANGELOG. Deployment requires the owner's explicit approval in this same conversation; never autonomously, on a schedule, or just because tests are green. Invocation aliases (RU) "раскатай", "задеплой", "выложи на сервер", "раскатка на целевую площадку", "forge deploy". Invocation aliases (EN) "deploy it", "deploy to the target platform", "roll it out", "forge deploy".
 ---
 
 # missio
 
-Переносит уже согласованный владельцем MVP с тестовой площадки на **целевую** —
-ту, которая записана в анкете проекта. Проверяет доступы, при их отсутствии
-дособирает вместе с владельцем, разворачивает, щупает результат на самой
-площадке и записывает, что именно раскатано и что именно проверено.
+Moves an MVP already approved by the owner from the test platform to the
+**target platform** recorded in the project intake. Checks access, works with
+the owner to obtain any missing access, deploys, probes the result on the target
+itself, and records exactly what was deployed and what was checked.
 
-Это самая необратимая команда системы: её результат видят чужие люди, а на
-целевой площадке могут быть настоящие данные. Поэтому у неё одна жёсткая
-остановка — прямое «да» владельца в этом же разговоре.
+This is the system's least reversible command: other people see its result,
+and the target may contain real data. It therefore has a hard stop that requires
+the owner's explicit approval in this same conversation.
 
-## Границы
+## Boundaries
 
-- **Продукт здесь не строится и не правится.** Ни одной строки кода продукта:
-  если после раскатки или после смоука нужны изменения — это стройка, отдельная
-  команда. Раскатывается то, что уже собрано и закоммичено.
-- **Площадка не выбирается системой.** Она берётся из секции E анкеты
-  (`docs/furca/intake.md`, подсекция «E2. Целевая площадка») или дособирается с
-  владельцем на шаге 3. Придумать площадку за владельца невозможно: это его
-  сервер, его домен и его деньги.
-- **Раскатка — только после явного подтверждения в этом же разговоре.**
-  Подтверждение из прошлой сессии, из переписки или «он вроде был не против» не
-  годится. Автономной раскатки не существует.
-- **Ничего необратимого без владельца:** удаление данных, создание платных
-  ресурсов, смена DNS, публикация наружу, изменения в уже работающей боевой
-  системе. Каждое такое действие проговаривается до, а не объясняется после.
-- **Секреты не попадают ни в git, ни в журнал, ни в чат.** В анкете живут только
-  имена переменных; значения — в `.env` проекта или в менеджере секретов, и
-  никогда не выводятся в вывод команд, который ты показываешь владельцу.
-- **Демонстрационные данные на целевую площадку не заливаются**, если у продукта
-  там есть настоящие данные. Демо-режим — свойство тестовой площадки.
+- **Do not build or modify the product here.** Do not change a single line of
+  product code: changes needed after deployment or a smoke check belong to the
+  build workflow, a separate command. Deploy only what is already built and committed.
+- **The system does not choose the target.** Read it from intake section E
+  (`docs/furca/intake.md`, subsection `E2. Целевая площадка`) or obtain it from
+  the owner in step 3. Do not invent a target on the owner's behalf: it is their
+  server, domain, and money.
+- **Deploy only after explicit approval in this same conversation.** Approval
+  from a previous session, correspondence, or an assumption that the owner did
+  not object is insufficient. Autonomous deployment does not exist.
+- **No irreversible action without the owner:** deleting data, creating paid
+  resources, changing DNS, publishing externally, or changing a running production
+  system. Discuss each such action beforehand, rather than explaining it afterward.
+- **Secrets must never enter git, the progress log, or chat.** The intake stores
+  variable names only; values belong in the project's `.env` or a secret manager,
+  and must never appear in command output shown to the owner.
+- **Do not load demo data onto a target that contains real product data.**
+  Demo mode belongs to the test platform.
 
-## Шаг 0 — настройки
+## Step 0 — settings
 
-1. Прочитай `~/.claude/furca/profile.md` → `forge_home`; затем
-   `<forge_home>/config.defaults.md`; значения профиля перекрывают дефолты.
-   Нужны: `language` (на нём говоришь с владельцем и пишешь журнал),
-   `test_platform` (чтобы отличать тестовую площадку от целевой и не
-   раскатать проект «сам в себя») и `telegram` (нужно ли отправлять отчёт).
-2. Профиля нет — остановись и скажи владельцу запустить `install.sh` из
-   репозитория системы. Без `forge_home` неизвестно, где лежит протокол
-   уведомлений и проверка целостности файлов состояния, а угадывать пути нельзя.
-3. `telegram: on` — **спроси канал запуском**, а не наличие настроек в сессии:
+1. Read `~/.claude/furca/profile.md` → `forge_home`, then
+   `<forge_home>/config.defaults.md`; profile values override defaults.
+   Read `language` for owner communication and project output, including the log
+   (any profile language, English fallback), `test_platform` to distinguish the
+   test platform from the target and avoid deploying onto the test instance itself,
+   and `telegram` to determine whether to send the report.
+2. No profile → stop and tell the owner to run `install.sh` from the system
+   repository. Without `forge_home`, the notification protocol and state-file
+   integrity checker cannot be located; do not guess their paths.
+3. `telegram: on` → **probe the channel by running a command**, rather than
+   relying on settings being present in the session:
 
    ```bash
    set -a; . ~/.claude/furca/channel.env; set +a
    curl -s --max-time 8 "$CHANNEL_URL/healthz"
    ```
 
-   Не `status: ok` — скажи владельцу **в терминал** одной явной строкой, что
-   отчёт о раскатке уйдёт только в чат и в файлы. Отдельно назови случай `503`
-   с `polling down`: канал жив и отправка работает, но приём ответов у него
-   отобран вторым слушателем бота — то есть владелец получит отчёт и сможет
-   ответить, а ответ не дойдёт. Правила отправки —
+   If the result is not `status: ok`, tell the owner **in the terminal**, in one
+   explicit line, that the deployment report will only be recorded in chat and files.
+   Explain `503` with `polling down` separately: the channel is alive and sending
+   works, but a second bot listener has taken over receiving replies. The owner
+   can receive the report and reply, yet the reply will not arrive. Sending rules:
    `<forge_home>/templates/telegram-protocol.md`.
 
-## Шаг 1 — это FURCA-проект, и он готов к раскатке
+## Step 1 — confirm this is a FURCA project ready for deployment
 
-1. Убедись, что это FURCA-проект: есть `docs/furca/` и `tasks.md`. Нет — скажи
-   и остановись, ничего не создавая.
-2. Прочитай `docs/furca/intake.md`, `docs/furca/spec.md`, `docs/furca/plan.md`,
+1. Verify that `docs/furca/` and `tasks.md` exist. If they do not, explain that
+   this is not a FURCA project and stop without creating anything.
+2. Read `docs/furca/intake.md`, `docs/furca/spec.md`, `docs/furca/plan.md`,
    `tasks.md`, `progress.md`, `docs/furca/questions.md`,
    `docs/furca/decisions.md`, `CHANGELOG.md`.
-3. **Анкеты нет** (`docs/furca/intake.md` отсутствует) — остановись: целевая
-   площадка живёт именно в ней. Если владелец готов назвать площадку прямо
-   сейчас, сначала запиши её в анкету по формату секции E (шаг 3) и только потом
-   раскатывай: следующая сессия должна узнать площадку из файла, а не из
-   переписки, которой у неё не будет.
-4. **Проверь, что раскатывать есть что.** Посмотри `tasks.md`:
-   - все задачи `done` → продолжай;
-   - есть `todo` / `in_progress` / `failed` / `blocked:Qnnn` → перечисли их
-     владельцу (id, блок, статус) и **по умолчанию остановись**: раскатывать
-     недостроенный продукт — худший из возможных результатов, потому что снаружи
-     он выглядит готовым. Владелец может прямо потребовать «раскатывай как
-     есть» — тогда запиши это решение в `decisions.md` с `кто: owner`, укажи
-     недоделанное в отчёте и в `CHANGELOG.md` и продолжай.
-5. **Проверь, что продукт хоть раз работал.** В `progress.md` должна быть строка,
-   содержащая «Продукт запущен и проверен на тестовой площадке» — её пишет стройка
-   на своём финальном шаге именно этим текстом. Такой записи нет — скажи об этом
-   прямо и не подменяй её догадкой: продукт, который ни разу не проверяли на
-   тестовой площадке, раскатывается только по прямому требованию владельца, и это
-   тоже пишется в `decisions.md` с `кто: owner`.
-6. Запиши в журнал строку о том, с какой картиной пришли к раскатке (что готово,
-   что нет). Раскатка начинается с честной фиксации состояния, а не с команды
-   развёртывания.
+3. **No intake** (`docs/furca/intake.md` is missing) → stop: it is the source
+   of the target platform. If the owner can name the target now, first record it
+   in the intake using section E's format (step 3), and only then deploy: the
+   next session must find the target in a file, rather than in correspondence
+   it will not have.
+4. **Verify that there is something to deploy.** Inspect `tasks.md`:
+   - all tasks are `done` → continue;
+   - any `todo` / `in_progress` / `failed` / `blocked:Qnnn` → list them for the
+     owner (id, block, status) and **stop by default**. Deploying an unfinished
+     product is the worst outcome because it looks complete to outsiders.
+     The owner may explicitly require deployment as is; record that decision
+     in `decisions.md` with `кто: owner`, disclose the unfinished work in the
+     report and `CHANGELOG.md`, and continue.
+5. **Verify that the product has worked at least once.** `progress.md` must
+   contain the marker `Продукт запущен и проверен на тестовой площадке` — the
+   build workflow writes this exact text at its final step. If absent, say so
+   directly rather than guessing. A product never checked on the test platform
+   may be deployed only at the owner's explicit request; record that request
+   in `decisions.md` with `кто: owner` as well.
+6. Log the state on arrival at deployment: what is ready and what is not.
+   Deployment starts with an honest record of the state, rather than with a
+   deployment command.
 
-**Роль в журнале.** Все записи этой команды пишутся с ролью `deploy` в формате
-`YYYY-MM-DD HH:MM [deploy] событие`. Роль входит в канонический список
-(`<forge_home>/templates/state/progress.md`) — своих ролей не выдумывай: журнал
-читает сводка о ходе стройки, и незнакомая роль будет выглядеть в ней как мусор.
+**Log role.** Every entry made by this command uses role `deploy` and the format
+`YYYY-MM-DD HH:MM [deploy] event`. The role belongs to the canonical list
+(`<forge_home>/templates/state/progress.md`); do not invent roles. The build
+summary reads the log, and an unknown role becomes noise in that summary.
 
-## Шаг 2 — куда раскатываем: сверка доступов по анкете
+## Step 2 — deployment target: verify access against the intake
 
-Секция E анкеты — источник истины о площадке и доступах. Поля каждой подсекции:
-**есть?** · **что именно** · **имя переменной** · **где значение** ·
-**смоук-команда** · **результат**.
+Intake section E is the source of truth for the target and access. Each subsection
+has fields for availability, resource details, variable name, value location,
+smoke command, and result (existing input labels: `есть?`, `что именно`,
+`имя переменной`, `где значение`, `смоук-команда`, `результат`).
 
-1. Разбери **E2 «Целевая площадка»**:
-   - `есть? = да` и результат `✅` → доступ считается заявленным, но **перепроверь
-     его прямо сейчас**: выполни смоук-команду из анкеты. Анкета могла
-     заполняться недели назад, за это время истекает токен и переезжает хост.
-     Смоук красный → это случай «доступа нет», иди на шаг 3.
-   - `есть? = нет` / `не знаю` / пусто / результат `❌` или «не проверялось» →
-     доступа нет, шаг 3. **«Не проверялось» — это не «есть».**
-   - **Целевая площадка совпадает с тестовой** (`test_platform` из настроек и E2 —
-     это один и тот же хост): нормальный случай для личных проектов, но
-     раскатывать поверх работающего проверочного экземпляра нельзя — так стирается
-     то, на чём проверяли. Скажи владельцу, что площадки совпадают, и спроси, чем
-     боевой экземпляр отличается от проверочного (свой адрес или домен, своя
-     база, свой каталог) — а если он говорит «ничем», спроси прямо, надо ли тогда
-     что-то раскатывать вообще. Ответ запиши в анкету и в `decisions.md`: он
-     понадобится каждой следующей раскатке.
-2. Разбери остальные подсекции и отбери те ресурсы, **без которых продукт на
-   целевой площадке не работает**: `E3` база, `E4` домен, `E5` сторонние API,
-   `E6` платежи, `E7` аналитика, `E1` GitHub (если раскатка идёт из
-   репозитория), `E8` существующие данные (если продукт их читает). Ресурс,
-   помеченный в анкете как ненужный продукту, пропускается — так и задумано.
-3. Для каждого отобранного ресурса выполни смоук-команду из анкеты **фактически**
-   и запиши результат. Значения читаются из `.env` проекта по именам переменных
-   из анкеты; в вывод для владельца попадает только имя переменной и результат
-   (`✅`/`❌`), никогда значение.
-4. Покажи владельцу одну таблицу до всякой раскатки: ресурс · что заявлено в
-   анкете · что дал смоук сейчас. Это то, на чём будет стоять продукт, и владелец
-   должен увидеть это до, а не узнать после.
-5. Все смоуки зелёные → шаг 4. Есть хоть один красный или непроверяемый → шаг 3
-   по каждому такому ресурсу. Раскатка «пока без базы, потом донастроим» не
-   выполняется: продукт, лежащий на площадке и не работающий, хуже отсутствующего.
+1. Examine **E2, the target platform**:
+   - `есть? = да` and result `✅` → access is claimed, but **recheck it right
+     now** by running the intake's smoke command. The intake may be weeks old;
+     tokens can expire and hosts can move. A failed smoke check means access
+     is missing; proceed to step 3.
+   - `есть? = нет` / `не знаю` / empty / result `❌` or `не проверялось` → access
+     is missing; step 3. **Not checked does not mean available.**
+   - **The target is the test platform** (`test_platform` in settings and E2
+     refer to the same host): normal for personal projects, but do not deploy
+     over the working test instance and erase what was used for verification.
+     Tell the owner the platforms coincide and ask how production differs from
+     the test instance: a separate address or domain, database, or directory.
+     If the answer is that nothing differs, ask explicitly whether any deployment
+     is needed at all. Record the answer in the intake and `decisions.md`:
+     every subsequent deployment will need it.
+2. Examine the remaining subsections and select resources **required for the
+   product to work on the target**: `E3` database, `E4` domain, `E5` third-party APIs,
+   `E6` payments, `E7` analytics, `E1` GitHub (if deployment uses the repository),
+   `E8` existing data (if the product reads it). Skip resources marked as
+   unnecessary for the product in the intake; that is intentional.
+3. **Actually run** the intake's smoke command for each selected resource and
+   record the result. Read values from the project's `.env` using the variable
+   names in the intake; owner-facing output contains only the variable name
+   and result (`✅`/`❌`), never the value.
+4. Before any deployment, show the owner one table: resource · intake claim ·
+   current smoke result. These resources will support the product; the owner
+   must see this before deployment rather than discovering it afterward.
+5. All smoke checks pass → step 4. Any check fails or cannot be performed →
+   step 3 for each affected resource. Do not deploy without a required database
+   on the promise of configuring it later: a deployed but broken product is
+   worse than an absent one.
 
-## Шаг 3 — дособрать доступы вместе с владельцем
+## Step 3 — obtain missing access with the owner
 
-Это **мини-повтор секции E только по недостающим ресурсам**, а не анкета заново:
-то, что уже заполнено и зелено, не переспрашивается.
+This is a **small repeat of section E for missing resources only**, rather than
+a new intake. Do not ask again about resources already filled in and verified.
 
-По каждому недостающему ресурсу, по порядку:
+For each missing resource, in order:
 
-1. Спроси по полям секции E: что именно (хост, база, домен), имя переменной, где
-   будет лежать значение, чем проверяется доступность. К каждому вопросу давай
-   рекомендацию, чтобы ответ «решай сам» был исполним сразу.
-2. **Значение секрета — сразу в `.env` проекта**, в анкету идёт только имя
-   переменной. До первой записи убедись, что `.env` есть в `.gitignore`, а
-   `git ls-files` его не содержит. Если содержит — останови работу и скажи
-   владельцу: секрет, попавший в историю, придётся отзывать, а не «убрать
-   следующим коммитом».
-3. **Выполни смоук фактически** и запиши в анкету `✅` или `❌`. Записать `✅`
-   без запуска команды нельзя: ложное «доступ есть» вскроется на раскатке, когда
-   команда уже пошла. Проверки не существует — пиши «не проверялось», и такой
-   ресурс считается недостающим, а не полученным.
-4. Обновляй **ту же строку** подсекции E, а не приписывай новую: две строки про
-   один ресурс с разными результатами — это потерянная истина.
-5. `❌` остался, или владелец не может дать доступ сейчас → **раскатка не
-   выполняется**. Скажи прямо, чего именно не хватает; заведи в `tasks.md`
-   проверяемую задачу («получить доступ к X и получить успешный ответ на
-   <команда>», статус `todo`), а если ответ ждём от владельца — вопрос `Qnnn` в
-   `questions.md` со статусом `open`; продукт остаётся на тестовой площадке.
-   Это честный результат, а не провал, и он должен звучать именно так.
-6. Владелец говорит «решай сам» про саму площадку — принимается только один
-   дефолт: **остаёмся на тестовой площадке, раскатка откладывается**. Запиши это
-   решение в `decisions.md` с `кто: auto` и заведи задачу в `tasks.md`. Выбрать
-   владельцу хостинг, купить домен или создать платный ресурс по «решай сам»
-   нельзя.
-7. Каждое изменение анкеты — запись в журнал и коммит **сразу**. Незакоммиченный
-   доступ считается несобранным, и следующая сессия пойдёт спрашивать второй раз.
+1. Ask for section E's fields: the specific host, database, or domain, variable
+   name, value location, and availability check. Include a recommendation with
+   each question so that an instruction to decide autonomously can be acted on.
+2. **Put secret values directly in the project's `.env`**; record only variable
+   names in the intake. Before the first write, verify that `.env` is in
+   `.gitignore` and absent from `git ls-files`. If tracked, stop and tell the
+   owner: a secret in history must be revoked, not removed in a later commit.
+3. **Actually run the smoke check** and record `✅` or `❌` in the intake. Never
+   record `✅` without running the command: a false access claim will surface
+   during deployment, after it has started. If no check exists, record
+   `не проверялось`; that resource is still missing, not obtained.
+4. Update **the same row** in subsection E rather than appending a new one:
+   two rows about one resource with conflicting results destroy the source of truth.
+5. A `❌` remains, or the owner cannot provide access now → **do not deploy**.
+   State exactly what is missing; create a verifiable `tasks.md` task to obtain
+   access to the resource and get a successful response from <команда>, status
+   `todo`. If waiting for the owner, create question `Qnnn` in `questions.md`
+   with status `open`. Leave the product on the test platform. This is an honest
+   outcome, not a failure; describe it that way.
+6. If the owner delegates the choice of target, there is only one accepted
+   default: **stay on the test platform and postpone deployment**. Record the
+   decision in `decisions.md` with `кто: auto` and create a task in `tasks.md`.
+   Delegation does not authorize choosing hosting, buying a domain, or creating
+   a paid resource on the owner's behalf.
+7. Every intake change requires a log entry and a commit **immediately**.
+   Uncommitted access information is not considered collected; the next session
+   would otherwise ask for it again.
 
-## Шаг 4 — план раскатки (до подтверждения)
+## Step 4 — deployment plan (before approval)
 
-Составь короткий план и покажи его владельцу целиком. В плане обязательно:
+Prepare a short plan and show it to the owner in full. It must include:
 
-- **что раскатывается** — ветка и коммит; только закоммиченное и запушенное.
-  Рабочее дерево грязное (`git status` не пуст) — стоп до коммита: код, которого
-  нет в репозитории, потом невозможно ни воспроизвести, ни откатить;
-- **куда** — площадка из E2, её адрес снаружи;
-- **чем** — способ развёртывания из `docs/furca/plan.md` (контейнеры, CLI
-  хостинга, вход на хост). Своего способа не изобретай; в плане проекта его нет —
-  это пробел: спроси владельца и **допиши ответ в `plan.md`**, чтобы следующая
-  раскатка не начиналась с того же вопроса;
-- **какие переменные окружения нужны на площадке** — по именам из секции E и
-  откуда каждая берётся;
-- **что произойдёт с тем, что там уже работает.** Если продукт на этой площадке
-  уже живёт, выпиши из анкеты сценарии «что нельзя ломать» — они станут
-  обязательной частью смоука на шаге 7;
-- **данные** — если на площадке есть настоящие данные: бэкап до раскатки,
-  изменения схемы только обратимыми шагами, демонстрационный сид не заливается;
-- **как откатиться** — конкретными шагами. Раскатка без ответа на «как вернуть
-  как было» — это не план, а надежда.
+- **What will be deployed** — branch and commit; only committed and pushed work.
+  A dirty working tree (`git status` is not empty) means stop until committed:
+  code absent from the repository cannot later be reproduced or rolled back.
+- **Where** — the E2 target and its external address.
+- **How** — the method from `docs/furca/plan.md`: containers, hosting CLI, or host
+  login. Do not invent a method. If the project plan lacks one, ask the owner
+  and **record the answer in `plan.md`** so the next deployment does not repeat
+  the same question.
+- **Required environment variables on the target** — names from section E and
+  the source of each value.
+- **What happens to the existing service.** If the product already runs there,
+  list the intake's scenarios that must keep working; these become mandatory
+  smoke checks in step 7.
+- **Data** — if real data exists on the target: back it up before deployment,
+  apply schema changes only in reversible steps, and do not load demo seeds.
+- **Rollback** — concrete steps. A deployment without a way to restore the
+  previous state is a hope, not a plan.
 
-## Шаг 5 — подтверждение владельца
+## Step 5 — owner approval
 
-Жёсткая остановка. Продолжать можно только после **явного** «да, раскатывай на
-<площадка>» в этом же разговоре.
+Hard stop. Continue only after **explicit approval** to deploy to <площадка>
+in this same conversation.
 
-- «Наверное», «ну давай посмотрим», молчание, лайк — не подтверждение. Нет
-  ответа → ничего не разворачивай и скажи, что ждёшь ответа.
-- **Запись в журнале из прошлой сессии здесь не работает** — в отличие от гейта
-  перед стройкой. Между сессиями меняются и продукт, и площадка, поэтому
-  подтверждение спрашивается заново каждый раз.
-- Владелец подтвердил → запиши в журнал
-  `YYYY-MM-DD HH:MM [deploy] Владелец подтвердил раскатку на целевую площадку <имя>`
-  и закоммить **до** первой команды развёртывания. Если раскатка упадёт
-  посередине, по журналу будет видно, что она началась с разрешения и на чём
-  встала.
-- Раскатка по расписанию, по «раз тесты зелёные», по аналогии с прошлым разом
-  или по подтверждению, которое дал не владелец, — не выполняется никогда.
+- Tentative interest, a suggestion to take a look, silence, or a reaction is
+  not approval. No answer → do not deploy; say that you are waiting for an answer.
+- **A log entry from a previous session does not count here**, unlike the
+  pre-build gate. Both product and target can change between sessions, so
+  request approval afresh each time.
+- Once the owner approves, log
+  `YYYY-MM-DD HH:MM [deploy] Owner approved deployment to target platform <имя>`
+  and commit **before** the first deployment command. If deployment fails
+  midway, the log must show that it began with permission and where it
+  stopped.
+- Never deploy on a schedule, merely because tests are green, by analogy with
+  an earlier deployment, or based on approval from anyone other than the owner.
 
-## Шаг 6 — раскатка
+## Step 6 — deploy
 
-1. Разворачивай **строго способом из `plan.md`**, шаг за шагом.
-2. Переменные окружения проставляй по именам из секции E, значения — из `.env`
-   или менеджера секретов. Ни одно значение не попадает в чат, в журнал и в
-   коммит.
-3. **Пиши в журнал по ходу, а не после.** Раскатка, упавшая посередине, должна
-   читаться из файла: что успело примениться, что нет.
-4. **Команда упала — стоп на первой ошибке.** Не повторяй её вслепую и не
-   «сделай остальное»: половина раскатанного продукта хуже нераскатанного.
-   Разберись в причине; не получается — выполни откат по плану шага 4, запиши
-   причину в журнал, отправь владельцу алерт по протоколу
-   `<forge_home>/templates/telegram-protocol.md` и остановись. Молча оставить
-   площадку в промежуточном состоянии нельзя.
+1. Deploy **strictly using the method in `plan.md`**, step by step.
+2. Set environment variables using names from section E and values from `.env`
+   or a secret manager. No value may enter chat, the log, or a commit.
+3. **Log as you go, rather than afterward.** If deployment fails midway, its
+   state must be recoverable from the file: what was applied and what was not.
+4. **A command fails → stop at the first error.** Do not retry blindly or carry
+   on with the remaining steps: a half-deployed product is worse than no deployment.
+   Investigate the cause. If it cannot be resolved, roll back using step 4's plan,
+   log the cause, send the owner an alert under
+   `<forge_home>/templates/telegram-protocol.md`, and stop. Never silently leave
+   the target in an intermediate state.
 
-## Шаг 7 — смоук на целевой площадке
+## Step 7 — smoke checks on the target
 
-Проверяется **на целевой площадке**, снаружи, фактически. Ни тестовая площадка,
-ни «по коду должно работать», ни зелёные тесты сюда не годятся: они говорят о
-другом.
+Check **on the target platform**, externally, by actually exercising it. Results
+from the test platform, assumptions based on code, or green tests do not establish
+this: they prove something else.
 
-1. Пройди главный сценарий из `spec.md` как пользователь: вызови эндпоинт,
-   открой страницу по внешнему адресу, отправь команду боту.
-2. Проверь снаружи, **по внешнему адресу или домену**, а не только на самой
-   площадке: успешный ответ изнутри хоста ничего не говорит о доступности
-   продукта для людей.
-3. Пройди критерии готовности из `spec.md`, а если продукт там уже работал —
-   сценарии «что нельзя ломать» из анкеты.
-4. **Смоук зелёный** → шаг 8.
-5. **Смоук красный** → раскатка не удалась, и звучать это должно именно так, а не
-   «раскатано, но есть нюанс». Выполни откат по плану шага 4, запиши в журнал,
-   что именно не сошлось, отправь алерт владельцу, заведи задачи в `tasks.md` на
-   найденное. Оставить нерабочую версию на площадке можно **только** по прямому
-   требованию владельца — с записью в `decisions.md` (`кто: owner`).
+1. Walk through the main `spec.md` scenario as a user: call the endpoint,
+   open the page at its external address, or send the bot a command.
+2. Check from outside, **using the external address or domain**, not only from
+   the target itself: a successful response inside the host does not establish
+   availability to users.
+3. Check `spec.md`'s acceptance criteria and, if the product already ran there,
+   the intake's scenarios that must keep working.
+4. **Smoke checks pass** → step 8.
+5. **Smoke checks fail** → deployment failed; describe it as such, rather than
+   presenting it as deployed with a minor caveat. Roll back using step 4's plan,
+   log exactly what differed, alert the owner, and create `tasks.md` tasks for
+   the findings. Leave a broken version on the target **only** at the owner's
+   explicit request, recorded in `decisions.md` (`кто: owner`).
 
-**Смоук обязан остаться повторяемым.** Не «прошёл глазами и закрыл»: положи его в
-репозиторий одной командой (`scripts/smoke` или цель рядом с единой командой
-прогона), чтобы его можно было запустить завтра, когда что-то отвалится. Аудит 16
-репозиториев владельца дал повторяемый смоук после раскатки **ни у одного**, а по
-данным DORA устойчивость определяется не отсутствием отказов, а скоростью
-восстановления — то есть тем, можно ли за минуту узнать, что именно сломалось.
-Основание — `docs/research/2026-08-28-testing-industry.md`.
+**Smoke checks must remain repeatable.** Do not just inspect and close the page:
+store a single command in the repository (`scripts/smoke` or a target alongside
+the unified check command) so it can be run tomorrow when something breaks.
+An audit of 16 owner repositories found **none** with a repeatable post-deploy
+smoke check. DORA findings associate resilience with recovery speed, rather than
+the absence of failures: can you determine what broke within a minute?
+Basis: `docs/research/2026-08-28-testing-industry.md`.
 
-**И запиши способ отката** — тем же заходом, а не «когда понадобится»: какой
-командой вернуть предыдущую версию, что делать со схемой данных, сколько это
-занимает. Откат, придуманный в момент аварии, — это не откат.
+**Record the rollback method too**, in the same run rather than when it is needed:
+the command to restore the previous version, how to handle the data schema, and
+how long it takes. A rollback invented during an incident is not a rollback plan.
 
-## Шаг 8 — записать результат
+## Step 8 — record the outcome
 
-1. **`progress.md`** — строка `[deploy]`: что раскатано (коммит), куда, и
-   **что именно проверено** — командой или сценарием. «Раскатано успешно» без
-   указания проверки — бесполезная запись, по ней ничего нельзя восстановить.
-2. **`CHANGELOG.md`** — запись о раскатке: дата, версия, площадка, известные
-   расхождения. Без значений секретов.
-3. **`docs/furca/intake.md`** — убедись, что результаты смоуков шагов 2–3 в
-   секции E записаны и соответствуют фактическому положению дел.
-4. **`decisions.md`** — решения, принятые по ходу: выбранный способ
-   развёртывания, отказ от ресурса, раскатка недостроенного по требованию
-   владельца.
-5. **`tasks.md`** — закрой задачи вида «выяснить доступы до раскатки» и
-   «раскатать на целевую площадку» (`done`), а также соответствующие задачи в
-   GitHub Issues, если они там есть.
-6. **Проверка целостности:**
-   `bash <forge_home>/test/state-format.test.sh <путь к проекту>` → ожидание
-   `PASS`. Красный результат правится здесь: висячая ссылка в файлах состояния
-   заставит следующую сессию ждать задачу, которой нет.
-7. **Коммит** (и `git push`, если репозиторий на GitHub есть) — состояние
-   раскатки должно быть видно владельцу с телефона, а не только на этой машине.
-8. **Сообщение владельцу** по протоколу
-   `<forge_home>/templates/telegram-protocol.md`: успех — по шаблону готовности
-   (внешняя ссылка, что проверено, известные расхождения); остановка или
-   неудача — по шаблону алерта (что случилось, что делаешь, что нужно от
-   владельца). При `telegram: off` сообщение не отправляется, но всё то же самое
-   говорится владельцу в чат — молча закончить раскатку нельзя ни в каком случае.
+1. **`progress.md`** — a `[deploy]` entry: what was deployed (commit), where,
+   and **exactly what was checked**, by command or scenario. A claim of successful
+   deployment without the check is useless for reconstructing what happened.
+2. **`CHANGELOG.md`** — deployment entry: date, version, target, and known
+   discrepancies. No secret values.
+3. **`docs/furca/intake.md`** — verify that section E records the smoke results
+   from steps 2–3 and that they match the actual state.
+4. **`decisions.md`** — decisions made along the way: the chosen deployment
+   method, a resource declined, or deployment of unfinished work at the owner's
+   request.
+5. **`tasks.md`** — close tasks to establish access before deployment and to
+   deploy to the target (`done`), along with their corresponding GitHub Issues
+   if present.
+6. **Integrity check:**
+   `bash <forge_home>/test/state-format.test.sh <путь к проекту>` → expect
+   `PASS`. Fix failures here: a dangling state-file reference can make the next
+   session wait for a task that does not exist.
+7. **Commit**, and `git push` if the project has a GitHub repository: deployment
+   state must be visible to the owner from a phone, not only on this machine.
+8. **Owner notification** under
+   `<forge_home>/templates/telegram-protocol.md`: success uses the readiness
+   template (external link, checks performed, known discrepancies); a stop or
+   failure uses the alert template (what happened, what you are doing, what the
+   owner needs to provide). With `telegram: off`, do not send the notification,
+   but tell the owner the same information in chat. Never end deployment silently.
 
-## Если что-то пошло не так
+## If something goes wrong
 
-- **Сессия упала посреди раскатки.** Повторный запуск этой команды начинается не
-  с повтора шагов, а с выяснения **фактического состояния площадки**: что там
-  работает сейчас и какой это версии. Только после этого решается, что делать —
-  докатить, откатить или начать заново. Новая раскатка требует нового
-  подтверждения владельца (шаг 5).
-- **Площадка недоступна.** Не подбирай другую и не «раскатывай пока на
-  тестовую»: площадку выбирает владелец. Скажи прямо, что недоступно и какой
-  командой это проверено, оставь продукт на тестовой площадке, заведи задачу.
-- **Ни при каких обстоятельствах не выдавай частичный результат за успешный.**
-  Владелец узнает правду от чужих людей, которые открыли ссылку, и это самая
-  дорогая из возможных ошибок этой команды.
+- **The session fails midway through deployment.** Restart this command by
+  establishing **the target's actual state**, rather than repeating the steps:
+  what is running now and which version? Only then decide whether to finish,
+  roll back, or start over. A new deployment requires fresh owner approval
+  (step 5).
+- **The target is unavailable.** Do not choose another one or deploy to the
+  test platform instead: the owner chooses the target. State exactly what is
+  unavailable and which command established that; leave the product on the
+  test platform and create a task.
+- **Never present a partial result as a success.** If the owner learns the
+  truth from other people who opened the link, this command has made its most
+  costly possible mistake.
