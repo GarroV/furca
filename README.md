@@ -82,6 +82,9 @@ Append-only отмена решений, обработка активных с�
 Готовность зависимостей и активного pre-push в свежей копии до dispatch —
 [контракт worktree readiness](docs/worktree-readiness.md).
 
+Правила remote-host forward, offline-проверки и ограничение передачи секретов —
+[remote-host brief](docs/remote-host-brief.md).
+
 ## Установка
 
 По умолчанию установщик сохраняет прежний путь Claude Code. Для Codex используется

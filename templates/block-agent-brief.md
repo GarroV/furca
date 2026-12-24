@@ -60,18 +60,37 @@ the stand lives, and each block did the obvious thing.
   {{stand directory}}"`, after every push
   `ssh {{stand host}} "git -C {{stand directory}} pull --ff-only"`. The stand runs
   what is pushed, not what is on your disk — an unpushed fix is not on the stand.
-- **Files outside git** (the stand's `.env`) go there with `scp` separately and
-  never into a commit.
+- **Secret transfer is adapter-gated.** Files outside git, including the stand's
+  `.env`, never go into a commit. Use only an existing secret-transfer adapter
+  explicitly authorized by the project's canonical documentation. If none is
+  documented, report `blocked secret-transfer: adapter gap` and stop dependent
+  stand setup. Never rename a file, pipe its contents, substitute a transport,
+  or weaken a secret guard to bypass a refusal.
 - **Everything that starts containers goes through ssh**, with the same compose
   project name and ports from your range:
   `ssh {{stand host}} "cd {{stand directory}} && docker compose -p {{compose project name}} up -d"`.
   Not `DOCKER_HOST=ssh://…` from here: the daemon would resolve the compose file's
   bind mounts against the host's disk, where your working copy does not exist.
 - **Only ports come to this machine** — a forward, one `-L` per port you actually
-  use: `ssh -f -N -M -S {{scratch directory}}/tunnel.sock -L <port>:localhost:<port> {{stand host}}`.
-  Tests, migrations, the smoke and the browser check run here against
-  `localhost:<port>`, through that forward. The control socket is how you close it
-  later without hunting for the pid.
+  use. The dispatcher supplies the scratch and host placeholders below as complete
+  POSIX shell arguments (for example with Python `shlex.quote`), never by wrapping
+  raw values in quotes. Use the same values at open and close. The scratch must be
+  a private, block-owned directory, not shared with another block or session.
+  Keep `./t.sock` relative: do not expand it into an absolute scratch path.
+  Refuse any existing entry, including a dangling symlink; do not reuse or remove it.
+
+<!-- tunnel-open -->
+```sh
+(cd -- {{scratch directory shell argument}} &&
+ test ! -e ./t.sock && test ! -L ./t.sock &&
+ ssh -f -N -M -o ControlPersist=no -o ExitOnForwardFailure=yes -S ./t.sock -L 127.0.0.1:{{forward port}}:127.0.0.1:{{forward port}} {{stand host shell argument}})
+```
+
+  `{{forward port}}` is a validated integer from the assigned range. Tests,
+  migrations, smoke and browser checks use `127.0.0.1:<port>` through the forward.
+  Keep existing SSH host-key and authentication verification; do not change global
+  SSH configuration. Record successful opening with this scratch/host context;
+  cleanup below is only for that forward, never another session's socket.
 
 ## Read before you start (actually, not from memory)
 
@@ -443,8 +462,16 @@ most here: a real person will see that page.
   port and the volume together, and it is the only way the stand's ports are freed.
 - **The stand is on another host — take it down there, then close the forward.**
   `ssh {{stand host}} "docker compose -p {{compose project name}} down -v"`, then
-  `ssh -S {{scratch directory}}/tunnel.sock -O exit {{stand host}}`. Proof, not
-  intent: `ssh {{stand host}} "docker compose ls -a --filter name={{compose project name}}"`
+  close only the forward you successfully opened, in its original private scratch:
+
+<!-- tunnel-close -->
+```sh
+(cd -- {{scratch directory shell argument}} &&
+ ssh -S ./t.sock -O exit {{stand host shell argument}})
+```
+
+  If ownership or context is uncertain, stop and report it; never unlink a socket
+  or kill a process to force cleanup. Proof, not intent: `ssh {{stand host}} "docker compose ls -a --filter name={{compose project name}}"`
   shows only the header, and every port of your range is free here. The listener
   on a forwarded port here is your own `ssh`, not Docker's proxy — close it through
   the socket rather than by `kill`. Leave the checkout `{{stand directory}}` on

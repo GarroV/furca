@@ -61,3 +61,9 @@ Lifecycle observations record native role ids and active model fields under Code
 Codex CLI 0.165.0 and Claude Code 2.1.312 were present during development. Use native custom-agent support and lifecycle hooks as documented in [Codex agents](https://learn.chatgpt.com/docs/agent-configuration/subagents) and [Codex hooks](https://learn.chatgpt.com/docs/hooks); validate other clients/versions before declaring support.
 
 The shared `skills/fabrica/worktree-readiness.py` is installed with its reference and block brief in both runtimes. It executes the explicit project locked setup and bounded check, writes a per-worktree receipt, and verifies local project hooks independently of prepare. See [worktree readiness](worktree-readiness.md).
+
+Both runtimes share the [remote-host brief contract](remote-host-brief.md): short
+relative control socket in a private block scratch, shell-quoted open/close
+context, explicit IPv4 loopback bind/destination and adapter-gated secret transfer.
+`python3 test/remote-host-brief.test.py` checks the documented shell argv offline
+for both source and Codex render; it does not open a live SSH connection.
