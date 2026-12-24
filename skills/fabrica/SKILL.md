@@ -724,6 +724,17 @@ Then perform every applicable step in order:
    test environment/cache change, mandatory campaign or CI flag. See the
    [method proof](references/direct-consumers.md#corruption-check-isolation).
 
+   **Scope measurement claims.** Before reporting a zero or count produced by a
+   custom filter (length threshold, patterns or file list), inspect what it
+   discarded, including the boundary and shorter eligible items. If that does
+   not establish the claimed scope, use a cheap alternative count with a different
+   method and reconcile any discrepancy before claiming the result. On the same
+   result line name the measured subject/object, unit and scope; include the
+   denominator only when it affects the conclusion. Omit ratios that do not
+   inform a decision. A changed subject, unit or denominator is a different
+   measure, not a comparable recount. No second agent or historical full audit
+   is required. See the [method proof](references/direct-consumers.md#scoped-measurement).
+
    **Require executable provider/consumer contract checks** for contracts touched:
    consumer calls what is declared; provider supplies it. Missing → not accepted.
    Sole legacy exception: no contract checks exist anywhere yet; create

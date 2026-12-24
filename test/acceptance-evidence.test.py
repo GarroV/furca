@@ -103,6 +103,28 @@ class CorruptionMethod(unittest.TestCase):
             self.assertEqual(saved, b'VALUE = 1\n')
 
 
+class MeasurementMethod(unittest.TestCase):
+    def test_threshold_false_zero_and_scoped_recount(self):
+        labels = ['hit', 'needle', 'background']
+        qualifying = {'hit', 'needle'}
+        threshold = 6
+        retained = [s for s in labels if len(s) > threshold]
+        discarded = [s for s in labels if len(s) <= threshold]
+        filtered_count = sum(s in qualifying for s in retained)
+        self.assertEqual(filtered_count, 0)  # false if reported for all labels
+        self.assertIn('needle', discarded)  # exactly at the discarded boundary
+        self.assertIn('hit', discarded)     # shorter qualifying element
+        independent_count = len(set(labels) & qualifying)
+        self.assertEqual(independent_count, 2)
+        self.assertEqual(sum(s in qualifying for s in discarded), 2)
+        print('synthetic fixture: 2 qualifying labels in all 3 fixture labels; '
+              '0 qualifying labels in the retained length > 6 subset')
+        # A row and a label are different units even when both counts are right.
+        rows = [['hit', 'needle'], ['background']]
+        self.assertEqual(sum(any(s in qualifying for s in row) for row in rows), 1)
+        self.assertNotEqual(independent_count, 1)
+
+
 class DerivedCorrespondence(unittest.TestCase):
     def test_evidence_rules_survive_renderer_in_private_outputs(self):
         policy = json.loads((ROOT / 'adapters/codex/models.json').read_text())
@@ -120,12 +142,20 @@ class DerivedCorrespondence(unittest.TestCase):
                 rule = source[source.index(start):source.index(end) + len(end)]
                 self.assertIn('PYTHONPYCACHEPREFIX', rule)
                 self.assertIn('concurrent', rule)
+                measurement_start = source.index('**Scope measurement claims.**')
+                measurement_end = source.index('#scoped-measurement', measurement_start)
+                measurement = source[measurement_start:measurement_end]
+                for term in ('discarded', 'boundary', 'subject/object', 'unit',
+                             'scope', 'denominator', 'same result line' if rel.startswith('templates')
+                             else 'same\n   result line'):
+                    self.assertIn(term, measurement)
                 for runtime in ('claude', 'codex'):
                     output = Path(name) / runtime / rel
                     output.parent.mkdir(parents=True, exist_ok=True)
                     output.write_text(source if runtime == 'claude' else
                                       render(source, Path(name) / 'codex-home', policy))
                     self.assertIn(rule, output.read_text())
+                    self.assertIn(measurement, output.read_text())
 
 
 if __name__ == '__main__':

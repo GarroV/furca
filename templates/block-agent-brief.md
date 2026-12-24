@@ -348,6 +348,17 @@ it and retain the copy for reconciliation. Never delete another task's
 this rule adds no mandatory corruption campaign or CI flag. Method proof:
 `<forge_home>/skills/fabrica/references/direct-consumers.md#corruption-check-isolation`.
 
+**Scope measurement claims.** Before reporting a zero or count from a custom
+filter (length threshold, patterns or file list), inspect what it discarded,
+including the boundary and shorter eligible items. If that does not establish
+the claimed scope, use a cheap alternative count with a different method and
+reconcile any discrepancy first. Name the measured subject/object, unit and
+scope on the same result line; include the denominator only when it affects the
+conclusion. Omit ratios that do not inform a decision. A changed subject, unit or
+denominator is a different measure, not a comparable recount. No second agent
+or historical full audit is required. Method proof:
+`<forge_home>/skills/fabrica/references/direct-consumers.md#scoped-measurement`.
+
 Verified on live runs: someone else's file travelled into a commit with an
 unrelated message, a translation catalogue went in half-finished and unusable, and
 an executor's work on a different task went entirely under a commit message about a

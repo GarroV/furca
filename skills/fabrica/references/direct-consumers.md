@@ -137,3 +137,26 @@ source at identical size/mtime, demonstrates stale reads including with writes
 disabled, then reads changed source with fresh per-invocation cache namespaces.
 It checks zero/multiple targets, unchanged bytes, concurrent delta refusals and
 exact hash restoration. This proves the method, not a current product regression.
+
+## Scoped measurement
+
+Before a zero/count claim from a custom length, pattern or file-list filter,
+inspect the discarded boundary and shorter eligible items. A retained subset's
+zero is not evidence of absence across the original scope. If the inspection
+does not establish that scope, use a cheap alternative count by another method
+and reconcile discrepancies. Unavailable data limits the claim to what was
+actually measured; do not silently treat it as zero.
+
+Put subject/object, unit and scope on the result line itself. For example:
+“Synthetic fixture: 2 qualifying labels in all 3 fixture labels” versus
+“Synthetic fixture: 0 qualifying labels in the retained length > 6 subset”.
+Both counts are correct only with their scopes attached. A count of matching
+rows is a different measure from matching labels, and measurements of different
+objects or denominators are not comparable recounts. Give a denominator only
+when it affects the conclusion; do not introduce a ratio for its own sake.
+
+`python3 test/acceptance-evidence.test.py MeasurementMethod` demonstrates a false
+zero over tiny synthetic labels, eligible discarded items both at and below the
+threshold, an independent set-based count and the row/label distinction. It
+needs no second agent, historical audit or owner material. These are reporting
+rules, not a new hook, validator or reporting service.
