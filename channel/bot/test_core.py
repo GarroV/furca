@@ -8,7 +8,15 @@
 from __future__ import annotations
 
 import base64
+import ast
+import asyncio
+import importlib.util
+from datetime import datetime
+from pathlib import Path
+import sys
+import types
 import unittest
+from unittest.mock import patch
 
 import core
 
@@ -232,10 +240,11 @@ class TestParseAck(unittest.TestCase):
     def test_takes_ids_and_project(self):
         data, error = parse_ack({"ids": [1, 2], "project": "shop"})
         self.assertIsNone(error)
-        self.assertEqual(data, {"ids": [1, 2], "project": "shop"})
+        self.assertEqual(data, {"ids": [1, 2], "project": "shop",
+                                "claim_unaddressed": {"ids": []}})
 
     def test_project_is_optional(self):
-        # Старый клиент шлёт только ids — он должен продолжать работать.
+        # Legacy omission is parsed but grants no mutation rights.
         data, error = parse_ack({"ids": [3]})
         self.assertIsNone(error)
         self.assertEqual(data["ids"], [3])
@@ -264,6 +273,187 @@ class TestParseAck(unittest.TestCase):
         data, error = parse_ack({"ids": [1], "project": "кириллица"})
         self.assertIsNone(data)
         self.assertTrue(error)
+
+
+class TestAckClaim(unittest.TestCase):
+    def test_explicit_subset(self):
+        data, error = parse_ack({"ids": [1, 2], "project": "shop",
+                                 "claim_unaddressed": {"ids": [2]}})
+        self.assertIsNone(error)
+        self.assertEqual(data["claim_unaddressed"]["ids"], [2])
+
+    def test_invalid_claims(self):
+        for claim in (None, True, [], {}, {"ids": []}, {"ids": "*"},
+                      {"ids": [3]}, {"ids": [True]}, {"ids": ["2"]},
+                      {"ids": [2], "project": "other"}):
+            with self.subTest(claim=claim):
+                data, error = parse_ack({"ids": [1, 2], "project": "shop",
+                                         "claim_unaddressed": claim})
+                self.assertIsNone(data)
+                self.assertEqual(error, "invalid_ack_claim")
+        for project in (None, "", " ", [], "*"):
+            data, error = parse_ack({"ids": [1], "project": project,
+                                     "claim_unaddressed": {"ids": [1]}})
+            self.assertIsNone(data)
+            self.assertTrue(error)
+
+    def test_visibility_is_not_mutation_permission(self):
+        for project in ("shop", "blog", None):
+            self.assertTrue(visible_to(None, project))
+            self.assertFalse(core.may_ack(1, None, project))
+        self.assertTrue(core.may_ack(1, None, "shop", [1]))
+        self.assertFalse(core.may_ack(1, None, None, [1]))
+        self.assertFalse(core.may_ack(1, "blog", "shop", [1]))
+        self.assertTrue(core.may_ack(1, "shop", "shop"))
+        self.assertFalse(core.may_ack(1, "shop", None))
+
+
+def load_fake_db():
+    # No config, provider, database driver, or real main import.
+    spec = importlib.util.spec_from_file_location(
+        "ack_test_db", Path(__file__).with_name("db.py"))
+    module = importlib.util.module_from_spec(spec)
+    with patch.dict(sys.modules, {"asyncpg": types.ModuleType("asyncpg")}):
+        spec.loader.exec_module(module)
+    return module
+
+
+class AckConnection:
+    """In-memory row/transaction model, not proof of PostgreSQL execution."""
+
+    def __init__(self):
+        self.rows = {1: {"project": "shop", "acked": False},
+                     2: {"project": "blog", "acked": False},
+                     3: {"project": None, "acked": False}}
+        self.lock = asyncio.Lock()
+        self.queries = []
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        pass
+
+    def acquire(self):
+        return self
+
+    def transaction(self):
+        return self.lock
+
+    async def fetch(self, sql, ids):
+        assert self.lock.locked()
+        assert "order by id for update" in sql
+        self.queries.append(sql)
+        return [{"id": i, "project": self.rows[i]["project"]}
+                for i in sorted(set(ids)) if i in self.rows]
+
+    async def execute(self, sql, ids, project, claims):
+        assert self.lock.locked()
+        # Assert the actual statement boundary, independent of the row model.
+        for clause in ("set project = $2, acked_at = now()",
+                       "id = any($1::bigint[])", "acked_at is null",
+                       "$2::text is not null",
+                       "project = $2 or (project is null and id = any($3::bigint[]))"):
+            assert clause in sql, clause
+        self.queries.append(sql)
+        touched = 0
+        for i in set(ids):
+            row = self.rows.get(i)
+            if (row and not row["acked"] and project is not None
+                    and (row["project"] == project
+                         or (row["project"] is None and i in claims))):
+                row.update(project=project, acked=True)
+                touched += 1
+        return "UPDATE {}".format(touched)
+
+
+class TestAckConnection(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.db = load_fake_db()
+        self.conn = AckConnection()
+
+    async def test_mixed_batch_without_claim_leaves_null_pending(self):
+        result = await self.db.ack_inbound(self.conn, [1, 2, 3], "shop")
+        self.assertEqual(result, (1, [2, 3]))
+        self.assertFalse(self.conn.rows[3]["acked"])
+        self.assertIsNone(self.conn.rows[3]["project"])
+
+    async def test_claim_retry_and_foreign_claim(self):
+        self.assertEqual(await self.db.ack_inbound(
+            self.conn, [1, 2, 3], "shop", [2, 3]), (2, [2]))
+        self.assertEqual(self.conn.rows[3]["project"], "shop")
+        self.assertEqual(await self.db.ack_inbound(
+            self.conn, [1, 3], "shop", [3]), (0, []))
+        self.assertEqual(await self.db.ack_inbound(
+            self.conn, [3], "blog", [3]), (0, [3]))
+
+    async def test_legacy_omission_grants_no_rights(self):
+        self.assertEqual(await self.db.ack_inbound(
+            self.conn, [1, 2, 3]), (0, [1, 2, 3]))
+        self.assertFalse(any(r["acked"] for r in self.conn.rows.values()))
+
+    async def test_invalid_subset_stops_before_acquiring(self):
+        for claims in ([3], [True], ["1"]):
+            with self.assertRaisesRegex(ValueError, "invalid_ack_claim"):
+                await self.db.ack_inbound(self.conn, [1], "shop", claims)
+        self.assertEqual(self.conn.queries, [])
+
+    async def test_unknown_ids_remain_noop(self):
+        self.assertEqual(await self.db.ack_inbound(
+            self.conn, [99], "shop", [99]), (0, []))
+
+    async def test_inbox_remains_visible_without_mutation(self):
+        class InboxConnection(AckConnection):
+            async def fetch(self, sql, limit, project):
+                self.queries.append(sql)
+                assert "project is null or project = $2" in sql
+                return [{"id": 3, "body": "sample", "project": None,
+                         "received_at": datetime(2026, 1, 1)}]
+
+        conn = InboxConnection()
+        for project in ("shop", "blog", None):
+            pending = await self.db.pending_inbound(conn, project)
+            self.assertEqual([row["id"] for row in pending], [3])
+        self.assertIsNone(conn.rows[3]["project"])
+        self.assertFalse(conn.rows[3]["acked"])
+        self.assertTrue(all(sql.startswith("select") for sql in conn.queries))
+
+    async def test_competing_claims_have_one_winner_in_transaction_model(self):
+        results = await asyncio.gather(
+            self.db.ack_inbound(self.conn, [3], "shop", [3]),
+            self.db.ack_inbound(self.conn, [3], "blog", [3]))
+        self.assertCountEqual(results, [(1, []), (0, [3])])
+        self.assertIn(self.conn.rows[3]["project"], ("shop", "blog"))
+
+    async def test_handler_forwards_claim_and_preserves_partial_409(self):
+        # Compile only the handler: importing main would initialize real clients.
+        tree = ast.parse(Path(__file__).with_name("main.py").read_text())
+        handler = next(n for n in tree.body
+                       if isinstance(n, ast.AsyncFunctionDef) and n.name == "handle_ack")
+        web = types.SimpleNamespace(Request=object, Response=object,
+                                    json_response=lambda body, status=200: (status, body))
+        namespace = {"web": web, "authorized": lambda request: True,
+                     "parse_ack": parse_ack, "db": self.db}
+        exec(compile(ast.Module(body=[handler], type_ignores=[]), "ack_handler", "exec"),
+             namespace)
+
+        class Request:
+            app = {"pool": self.conn}
+            payload = {"ids": [1, 2, 3], "project": "shop",
+                       "claim_unaddressed": {"ids": [3]}}
+
+            async def json(self):
+                return self.payload
+
+        request = Request()
+        status, body = await namespace["handle_ack"](request)
+        self.assertEqual((status, body["acked"], body["rejected"]), (409, 2, [2]))
+        self.assertEqual(body["error"], "ack_rejected")
+        self.assertEqual(self.conn.rows[3]["project"], "shop")
+        request.payload = {"ids": [3], "project": "blog",
+                           "claim_unaddressed": {"ids": [99]}}
+        status, body = await namespace["handle_ack"](request)
+        self.assertEqual((status, body), (400, {"error": "invalid_ack_claim"}))
 
 
 class TestInboundReplyText(unittest.TestCase):

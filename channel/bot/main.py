@@ -162,10 +162,8 @@ async def handle_inbox(request: web.Request) -> web.Response:
 async def handle_ack(request: web.Request) -> web.Response:
     """Пометить ответы разобранными.
 
-    `project` в теле — кто помечает. Чужие ответы не помечаются и возвращаются
-    списком со статусом `409`: пометить чужое — самый дорогой способ его
-    потерять, и отказ должен быть громким, а не строчкой в теле ответа `200`.
-    Свои при этом помечаются: частичный отказ не повод терять сделанное.
+    `project` names the caller. Unaddressed ids require claim_unaddressed.
+    Rejected ids return 409; permitted ids in the same batch are still acked.
     """
     if not authorized(request):
         return deny()
@@ -179,7 +177,8 @@ async def handle_ack(request: web.Request) -> web.Response:
         return web.json_response({"error": why}, status=400)
 
     touched, rejected = await db.ack_inbound(
-        request.app["pool"], data["ids"], project=data["project"]
+        request.app["pool"], data["ids"], project=data["project"],
+        claim_ids=data["claim_unaddressed"]["ids"]
     )
     if rejected:
         return web.json_response(
@@ -187,7 +186,7 @@ async def handle_ack(request: web.Request) -> web.Response:
                 "ok": False,
                 "acked": touched,
                 "rejected": rejected,
-                "error": "эти ответы адресованы другому проекту и не помечены",
+                "error": "ack_rejected",
             },
             status=409,
         )

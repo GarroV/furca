@@ -188,12 +188,14 @@ class TestAckInbound(ChannelDbTestCase):
         self.assertEqual(acked, 1)
         self.assertEqual(rejected, [foreign])
 
-    async def test_unaddressed_answer_can_be_acked_by_anyone(self):
+    async def test_unaddressed_answer_requires_explicit_claim(self):
         row_id = await db.save_inbound(self.pool, 1, 24, "решай сам", project=None)
 
         acked, rejected = await db.ack_inbound(self.pool, [row_id], project="blog")
 
-        self.assertEqual((acked, rejected), (1, []))
+        self.assertEqual((acked, rejected), (0, [row_id]))
+        self.assertEqual(await db.ack_inbound(
+            self.pool, [row_id], project="blog", claim_ids=[row_id]), (1, []))
 
     async def test_repeated_ack_is_not_an_error(self):
         row_id = await db.save_inbound(self.pool, 1, 25, "ответ", project="shop")
@@ -203,12 +205,12 @@ class TestAckInbound(ChannelDbTestCase):
 
         self.assertEqual((acked, rejected), (0, []))
 
-    async def test_caller_without_a_name_acks_everything(self):
+    async def test_caller_without_a_name_cannot_ack(self):
         row_id = await db.save_inbound(self.pool, 1, 26, "ответ", project="shop")
 
         acked, rejected = await db.ack_inbound(self.pool, [row_id])
 
-        self.assertEqual((acked, rejected), (1, []))
+        self.assertEqual((acked, rejected), (0, [row_id]))
 
 
 class TestMigration(unittest.IsolatedAsyncioTestCase):

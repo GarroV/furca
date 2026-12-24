@@ -11,7 +11,7 @@ from typing import List, Optional, Sequence, Tuple
 
 import asyncpg
 
-from core import visible_to
+from core import may_ack, valid_project, visible_to
 
 SCHEMA = """
 create table if not exists outbound (
@@ -185,9 +185,7 @@ async def pending_inbound(
             limit,
             project,
         )
-    # Условие в запросе сужает выборку, а решение принимает то же правило, что и
-    # у ack: держать адресацию в одном месте дешевле, чем ловить её расхождение
-    # между двумя дорогами.
+    # Read visibility is independent of ack/claim permissions.
     return [
         {
             "id": r["id"],
@@ -201,37 +199,41 @@ async def pending_inbound(
 
 
 async def ack_inbound(
-    pool: asyncpg.Pool, ids: Sequence[int], project: Optional[str] = None
+    pool: asyncpg.Pool, ids: Sequence[int], project: Optional[str] = None,
+    claim_ids: Sequence[int] = (),
 ) -> Tuple[int, List[int]]:
-    """Помечает ответы разобранными. Возвращает (сколько помечено, чужие id).
+    """Atomically claim exact unaddressed ids and acknowledge own rows.
 
-    Пометить чужой ответ — самый дорогой способ его потерять: адресат не отличит
-    «ответа ещё нет» от «ответ съеден» и будет ждать вечно. Поэтому чужие id не
-    помечаются и возвращаются вызывающему списком, чтобы отказ был громким.
-
-    Повторный вызов на уже помеченных ничего не портит и вернёт 0 — вызывающему
-    не нужно помнить, ack'ал он уже или нет.
+    Ordered row locks serialize competing claims; the UPDATE also repeats the
+    ownership predicate. The existing project column persists the winner, so
+    own retries are harmless and another project cannot claim an addressed row.
+    Unknown ids retain the historical no-op behavior.
     """
+    if (any(type(item) is not int for item in claim_ids)
+            or not set(claim_ids).issubset(ids)
+            or (claim_ids and not valid_project(project))):
+        raise ValueError("invalid_ack_claim")
     if not ids:
         return 0, []
     async with pool.acquire() as conn:
-        rows = await conn.fetch(
-            "select id, project from inbound where id = any($1::bigint[])", list(ids)
-        )
-        mine = [r["id"] for r in rows if visible_to(r["project"], project)]
-        foreign = [r["id"] for r in rows if not visible_to(r["project"], project)]
-        if not mine:
-            return 0, foreign
-        result = await conn.execute(
-            "update inbound set acked_at = now()"
-            " where id = any($1::bigint[]) and acked_at is null",
-            mine,
-        )
-    # Гонка между выборкой и пометкой безопасна: чужое сюда не попадает вовсе, а
-    # два одновременных ack своего разрешает `acked_at is null` — второй получит 0.
-    # asyncpg отдаёт строку вида "UPDATE 3".
+        async with conn.transaction():
+            rows = await conn.fetch(
+                "select id, project from inbound where id = any($1::bigint[])"
+                " order by id for update", list(ids)
+            )
+            rejected = [r["id"] for r in rows
+                        if not may_ack(r["id"], r["project"], project, claim_ids)]
+            if not valid_project(project):
+                return 0, rejected
+            result = await conn.execute(
+                "update inbound set project = $2, acked_at = now()"
+                " where id = any($1::bigint[]) and acked_at is null"
+                " and $2::text is not null"
+                " and (project = $2 or (project is null and id = any($3::bigint[])))",
+                list(ids), project, list(claim_ids),
+            )
     touched = int(result.split()[-1]) if result else 0
-    return touched, foreign
+    return touched, rejected
 
 
 async def mark_heartbeat(pool: asyncpg.Pool, name: str = "poll") -> None:

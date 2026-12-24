@@ -13,7 +13,7 @@ from __future__ import annotations
 import base64
 import hmac
 import re
-from typing import Optional, Tuple
+from typing import List, Optional, Sequence, Tuple, TypedDict
 
 # Типы сообщений — ровно те четыре, что описаны в протоколе системы
 # (templates/telegram-protocol.md). Пятого типа не бывает: если понадобится,
@@ -121,13 +121,29 @@ def visible_to(row_project: Optional[str], asking_project: Optional[str]) -> boo
     return row_project == asking_project
 
 
-def parse_ack(payload: object) -> Tuple[Optional[dict], Optional[str]]:
+class UnaddressedClaim(TypedDict):
+    ids: List[int]
+
+
+class AckPayload(TypedDict):
+    ids: List[int]
+    project: Optional[str]
+    claim_unaddressed: UnaddressedClaim
+
+
+def may_ack(row_id: int, row_project: Optional[str], project: Optional[str],
+            claim_ids: Sequence[int] = ()) -> bool:
+    """Read visibility never grants mutation rights; a claim names exact ids."""
+    return bool(valid_project(project) and (
+        row_project == project or (row_project is None and row_id in claim_ids)
+    ))
+
+
+def parse_ack(payload: object) -> Tuple[Optional[AckPayload], Optional[str]]:
     """Разбирает тело запроса на пометку ответов разобранными.
 
-    Возвращает (данные, причина отказа) — ровно одно из двух не None. Имя
-    проекта необязательно, но если названо негодно — это отказ, а не «считаю,
-    что не назвался»: опечатка в имени иначе тихо превращалась бы в право
-    помечать чужое.
+    Missing project is parsed for compatibility but grants no ack rights.
+    A claim requires a named project and a strict integer subset of request ids.
     """
     if not isinstance(payload, dict):
         return None, "тело запроса должно быть объектом JSON"
@@ -148,9 +164,24 @@ def parse_ack(payload: object) -> Tuple[Optional[dict], Optional[str]]:
 
     project = payload.get("project")
     if project is not None and not valid_project(project):
+        if "claim_unaddressed" in payload:
+            return None, "invalid_ack_claim"
         return None, "поле project: латиница, цифры, пробел, точка, дефис, подчёркивание, до 64 символов"
 
-    return {"ids": ids, "project": project}, None
+    claim_ids = []
+    if "claim_unaddressed" in payload:
+        claim = payload["claim_unaddressed"]
+        if (not valid_project(project) or not isinstance(claim, dict)
+                or set(claim) != {"ids"} or not isinstance(claim["ids"], list)
+                or not claim["ids"]):
+            return None, "invalid_ack_claim"
+        claim_ids = claim["ids"]
+        if (any(type(item) is not int for item in claim_ids)
+                or not set(claim_ids).issubset(ids)):
+            return None, "invalid_ack_claim"
+
+    return {"ids": ids, "project": project,
+            "claim_unaddressed": {"ids": claim_ids}}, None
 
 
 def validate_notify(payload: object) -> Tuple[bool, Optional[str]]:

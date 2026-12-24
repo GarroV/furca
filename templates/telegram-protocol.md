@@ -139,11 +139,26 @@ whoever asks first.
   channel itself appends a line asking for a reply.
 - **`GET /inbox?project=<name>` returns only what is yours** — your answers and the
   unaddressed ones. Without the parameter everything is returned: an old client keeps
-  working, but also takes what is not its own, as before. Using the parameter is
-  mandatory.
-- **`POST /ack` with `project` will not mark what is not yours.** Foreign ids come
-  back in the `rejected` field with status `409`; yours are marked all the same.
-  `409` is not a reason to retry: it says that some answers are addressed elsewhere.
+  reading. Using the parameter is mandatory. Reading never grants ack rights.
+- **Ordinary `POST /ack` only marks answers addressed to the named project.**
+  Foreign and unaddressed ids come back in `rejected` with status `409` and
+  `error: "ack_rejected"`; permitted ids are still marked. Missing `project`
+  grants no mutation rights, including for legacy callers.
+- **Claim unaddressed answers explicitly, by exact ids.** For example,
+  `{"ids":[1,2],"project":"sample","claim_unaddressed":{"ids":[2]}}`.
+  Use the same project identity source as ordinary ack. The claim contains only
+  a nonempty list of integer ids, a subset of this request's `ids`; malformed
+  claims or claims without a valid named project receive `400` with
+  `error: "invalid_ack_claim"`. No wildcard, first-reader rule, content inference,
+  or broad queue claim is supported. Omission never implies a claim.
+  The server atomically persists the project and acknowledges the row using the
+  existing schema. Another project's concurrent claim is rejected; own retry
+  is harmless (`acked: 0`). An addressed foreign answer cannot be reassigned.
+  After an intentional claim, the answer is processed globally. Leave uncertain
+  answers pending; do not automatically retry a refusal as a claim.
+  See [channel contract](../channel/README.md#явное-присвоение-безадресного-ответа)
+  for compatibility and offline verification limits; source changes alone do not
+  establish live service behavior or authorize updating other consumers.
 - **An answer that is not a reply has no address** and is visible to every build.
   Reaching the wrong build is bad, but reaching nobody is worse: an unaddressed
   answer would otherwise simply vanish. The channel says exactly that in its
