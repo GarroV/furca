@@ -13,6 +13,30 @@ from render import render
 
 
 class BlockRegistration(unittest.TestCase):
+    def test_task_only_ghost_reference_and_existing_block(self):
+        with tempfile.TemporaryDirectory(prefix='furca-ghost-task-') as name:
+            project = Path(name) / 'synthetic project'
+            shutil.copytree(ROOT / 'test/fixtures/toy-project', project)
+            docs = project / 'docs/furca'
+            plan = (docs / 'plan.md').read_bytes()
+            tasks = project / 'tasks.md'
+            original = tasks.read_text()
+            for block, expected in (('ghost', [0, 1]), ('api', [0, 0])):
+                tasks.write_text(original + f'\n| T007 | {block} | — | todo | Synthetic task-only addition | — | 1 |\n')
+                results = [subprocess.run(['bash', str(ROOT / 'test' / script), str(project)],
+                                         capture_output=True, text=True, timeout=30)
+                           for script in ('package.test.sh', 'state-format.test.sh')]
+                self.assertEqual([r.returncode for r in results], expected)
+                self.assertEqual((docs / 'plan.md').read_bytes(), plan)
+                self.assertFalse((docs / 'blocks/ghost.md').exists())
+                if block == 'ghost':
+                    self.assertIn('блок ghost есть в графе задач, но не объявлен', results[1].stdout)
+                # Simulated decisions only; no consumer tasks or roles are launched.
+                permitted = ['affected dispatch', 'wave closure'] if all(r.returncode == 0 for r in results) else []
+                self.assertEqual(permitted, [] if block == 'ghost' else ['affected dispatch', 'wave closure'])
+                print(f'synthetic task-only block={block}: package/state={expected}; '
+                      f'simulated permitted boundaries={permitted}; plan unchanged')
+
     def test_real_project_arguments_at_registration_boundary(self):
         with tempfile.TemporaryDirectory(prefix='furca-registration-') as name:
             project = Path(name) / 'synthetic project'
@@ -60,6 +84,9 @@ class BlockRegistration(unittest.TestCase):
         self.assertIn('test/state-format.test.sh', rule)
         self.assertIn('before affected dispatch or acceptance', rule)
         self.assertIn('unrelated ready blocks', rule)
+        self.assertIn('adding a task row or changing its', rule)
+        self.assertIn('even when no block file or plan entry changed', rule)
+        self.assertIn('close that same wave until', rule)
         policy = json.loads((ROOT / 'adapters/codex/models.json').read_text())
         with tempfile.TemporaryDirectory(prefix='furca-registration-render-') as name:
             for runtime in ('claude', 'codex'):
