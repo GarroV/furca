@@ -103,6 +103,48 @@ class CorruptionMethod(unittest.TestCase):
             self.assertEqual(saved, b'VALUE = 1\n')
 
 
+class ObservableMutationMethod(unittest.TestCase):
+    def test_behavior_before_test_verdict(self):
+        with tempfile.TemporaryDirectory(prefix='furca-observable-') as name:
+            root = Path(name)
+            source = root / 'sample.py'
+            saved = b'def value():\n    return 1\n# unused A\n'
+            source.write_bytes(saved)
+            verdicts = []
+
+            def run(code):
+                with tempfile.TemporaryDirectory(dir=root) as cache:
+                    env = {**os.environ, 'PYTHONPYCACHEPREFIX': cache}
+                    env.pop('PYTHONPATH', None)
+                    return subprocess.run([sys.executable, '-c', code], cwd=root,
+                                          env=env, capture_output=True, text=True)
+
+            baseline = run('import sample; print(sample.value())').stdout
+            self.assertEqual(baseline.strip(), '1')
+            for target, replacement, effective in ((b'unused A', b'unused B', False),
+                                                     (b'return 1', b'return 2', True)):
+                expected = saved.replace(target, replacement, 1)
+                changed = mutate(source, saved, target, replacement)
+                try:
+                    self.assertEqual(source.read_bytes(), expected)  # intended location
+                    observed = run('import sample; print(sample.value())').stdout
+                    if not effective:
+                        with self.assertRaisesRegex(ValueError, 'ineffective mutation'):
+                            if observed == baseline:
+                                raise ValueError('ineffective mutation; no test verdict')
+                        self.assertEqual(verdicts, [])
+                    else:
+                        self.assertNotEqual(observed, baseline)
+                        self.assertEqual(observed.strip(), '2')
+                        verdicts.append(run('import sample; assert sample.value() == 1').returncode)
+                        self.assertNotEqual(verdicts[-1], 0)
+                finally:
+                    restore(source, saved, changed)
+                self.assertEqual(digest(source.read_bytes()), digest(saved))
+            print('synthetic value() scenario: irrelevant edit 1 -> 1 refused before verdict; '
+                  'effective edit 1 -> 2, test red; exact restores passed')
+
+
 class MeasurementMethod(unittest.TestCase):
     def test_threshold_false_zero_and_scoped_recount(self):
         labels = ['hit', 'needle', 'background']

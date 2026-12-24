@@ -348,6 +348,15 @@ it and retain the copy for reconciliation. Never delete another task's
 this rule adds no mandatory corruption campaign or CI flag. Method proof:
 `<forge_home>/skills/fabrica/references/direct-consumers.md#corruption-check-isolation`.
 
+**Prove observable behavior before judging the test.** Inspect the mutation diff
+to confirm the intended location, then directly exercise the target function/output
+in the chosen scenario before and after mutation and observe a changed result.
+Changed source bytes or exactly one replacement alone are insufficient. Only
+then evaluate whether the test detects that change. An ineffective mutation
+proves neither a weak test nor testing success: stop that assessment and choose
+a mutation/scenario that changes the relevant behavior. Method proof:
+`<forge_home>/skills/fabrica/references/direct-consumers.md#observable-mutation`.
+
 **Scope measurement claims.** Before reporting a zero or count from a custom
 filter (length threshold, patterns or file list), inspect what it discarded,
 including the boundary and shorter eligible items. If that does not establish

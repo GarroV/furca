@@ -138,6 +138,23 @@ disabled, then reads changed source with fresh per-invocation cache namespaces.
 It checks zero/multiple targets, unchanged bytes, concurrent delta refusals and
 exact hash restoration. This proves the method, not a current product regression.
 
+## Observable mutation
+
+For an explicitly invoked corruption check, inspect the diff for the intended
+location as well as requiring one target and changed bytes. Directly exercise
+the target function/output in the chosen scenario before and after mutation;
+require a changed observable result before evaluating the test verdict. An
+unused branch, redundant guard or wrong location can leave behavior unchanged.
+That ineffective mutation establishes neither test weakness nor testing success:
+stop that assessment and choose a relevant mutation/scenario. Keep the private
+preimage, fresh per-invocation Python cache and guarded exact restoration above.
+
+`python3 test/acceptance-evidence.test.py ObservableMutationMethod` uses a private
+stdlib synthetic module: a comment edit changes bytes but leaves `value()` at 1
+and refuses a test verdict; changing the return value yields 2 before a test
+expecting 1 is run and fails. Each case checks the intended replacement and exact
+restoration. This is method evidence, not product corruption or a mutation campaign.
+
 ## Scoped measurement
 
 Before a zero/count claim from a custom length, pattern or file-list filter,
