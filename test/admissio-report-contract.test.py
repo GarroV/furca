@@ -14,6 +14,20 @@ from render import render
 
 class ReportContract(unittest.TestCase):
     def test_smaller_sample_is_not_better_coverage(self):
+        source = (ROOT / 'skills/fabrica/SKILL.md').read_text()
+        start = source.index('   **Read the machine report from your own run**')
+        end = source.index('   For legacy projects without prior numbers', start)
+        acceptance = source[start:end]
+        for required in ('**measured-file count**', 'previous comparable acceptance',
+                         'same\n   measurement scope', 'reject unexplained shrinkage',
+                         'comparison unverified', 'executed/skipped/coverage/measured-file count',
+                         '**one line after the\n   product result**'):
+            self.assertIn(required, acceptance)
+        policy = json.loads((ROOT / 'adapters/codex/models.json').read_text())
+        with tempfile.TemporaryDirectory(prefix='furca-sample-render-') as name:
+            output = Path(name) / 'fabrica.md'
+            output.write_text(render(source, Path(name) / 'codex', policy))
+            self.assertIn(acceptance, output.read_text())
         previous = dict(measured_files=4, covered_lines=7, total_lines=10)
         current = dict(measured_files=1, covered_lines=2, total_lines=2)
         self.assertGreater(current['covered_lines'] / current['total_lines'],

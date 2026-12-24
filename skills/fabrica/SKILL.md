@@ -719,11 +719,21 @@ Then perform every applicable step in order:
    registration (`if (!DATABASE_URL) return`) can remove tests entirely;
    environment skips can be ignored; nonfailing assertions can count as execution.
 
+   When coverage is measured, also read the **measured-file count** from that
+   report and compare it with the previous comparable acceptance for the same
+   measurement scope. A sharp file-count drop while coverage rises indicates
+   sample shrinkage, not improvement: reject unexplained shrinkage even if the
+   relative coverage floor passes. A missing measured-file count leaves this
+   comparison unverified; do not claim verified coverage improvement or an
+   unchanged sample. This does not require running coverage for a bounded check
+   that does not measure it.
+
    **Coverage floor is relative**, not below the previous comparable acceptance.
    Absolute constitutional targets alone do not reject blocks (28.08.2026,
    61 defects; absolute floors caught none and encouraged assertion-free tests).
-   Record executed/skipped/coverage in **one line after the product result**,
-   not separate reports for three redundant shrinkage mechanisms.
+   Record executed/skipped/coverage/measured-file count in **one line after the
+   product result** (mark coverage and its file count not measured when applicable),
+   not separate reports for redundant shrinkage mechanisms.
 
    For legacy projects without prior numbers, establish and label the baseline;
    do not apply prior-count/coverage comparisons. If no machine report is declared,
