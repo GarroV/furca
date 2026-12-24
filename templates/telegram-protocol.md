@@ -146,6 +146,13 @@ whoever asks first.
   grants no mutation rights, including for legacy callers.
 - **Claim unaddressed answers explicitly, by exact ids.** For example,
   `{"ids":[1,2],"project":"sample","claim_unaddressed":{"ids":[2]}}`.
+  **Deployment prerequisite:** use this explicit claim only with a confirmed
+  server contract and deployment receipt covering `claim_unaddressed` and its
+  rejection/ownership semantics. Source documentation or a healthy endpoint
+  alone does not confirm that server capability. Without that confirmation,
+  do not ack or claim unaddressed answers: leave them pending, without wildcard
+  claims, content guesses or repeated owner notifications. This documentation
+  update does not deploy the channel service or establish its current readiness.
   Use the same project identity source as ordinary ack. The claim contains only
   a nonempty list of integer ids, a subset of this request's `ids`; malformed
   claims or claims without a valid named project receive `400` with

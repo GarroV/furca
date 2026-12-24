@@ -554,8 +554,11 @@ and names fields; fill and retry (#155). Include:
   **State is not a chronicle**: current position, next work, verification, remaining
   gaps. Replace old state rather than append history; `git log` already stores it.
   Six block journals reached 6358 lines, three times all product documentation,
-  reread on every continuation. Maximum block file: 120 lines; remove history,
-  never create a second journal.
+  reread on every continuation. Maximum mutable current-state summary: 120 lines;
+  the complete canonical block/API/acceptance/Definition of Done contract is
+  exempt and must not be truncated. Preserve current position, next work,
+  verified results and their checks, and open facts when condensing state;
+  remove history, never create a second journal or duplicate canonical evidence.
   Only the dispatcher edits shared `tasks.md`, `progress.md`, `questions.md`,
   `decisions.md` in main; parallel edits cause acceptance conflicts/lost log lines.
 - Work methods: tests before code in named core; investigate bugs before fixes;
