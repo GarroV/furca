@@ -1,42 +1,42 @@
-# Подавленные находки скана безопасности
+# Suppressed security scan findings
 
-<!-- Шаблон. Копируется в строимый проект как docs/security-baseline.md и ведётся
-     руками. Одна запись на каждую находку в `.aitriage-baseline.json`: без
-     письменного обоснования подавление превращается в «мы это видели и молча
-     закрыли», и через месяц никто не помнит почему. -->
+<!-- Template. Copied into the project being built as docs/security-baseline.md
+     and maintained manually. One entry per finding in `.aitriage-baseline.json`:
+     without a written rationale, a suppression silently dismisses a known
+     finding, and a month later nobody remembers why. -->
 
-Сканирование ведёт [AITriage](https://github.com/dodobrands/aitriage). Известные и
-осознанно принятые находки лежат в `.aitriage-baseline.json` рядом с корнем
-репозитория. **Зелёный прогон означает «нет находок сверх этого списка», а не
-«находок нет».**
+Scans use [AITriage](https://github.com/dodobrands/aitriage). Known findings that
+have been explicitly accepted are stored in `.aitriage-baseline.json` at the
+repository root. **A green run means "no findings beyond this list", not
+"no findings".**
 
-## Как прогонять
+## Running scans
 
 ```bash
-aitriage scan . --baseline     # только новое, известное подавлено — рабочая команда, в т.ч. перед пушем
-aitriage scan .                # всё, включая подавленное — при пересмотре списка
+aitriage scan . --baseline     # new findings only, known findings suppressed — routine command, including before push
+aitriage scan .                # all findings, including suppressed ones — when reviewing the list
 ```
 
-## Что подавлено и почему
+## What is suppressed and why
 
-| правило | место | почему принято |
+| rule | location | acceptance rationale |
 |---|---|---|
-| _(пусто — заполняется по мере осознанных подавлений)_ | | |
+| _(empty — fill in as suppressions are explicitly accepted)_ | | |
 
-Подавление **точечное и проверено**: тот же класс находки в другом файле
-докладывается как новый и валит прогон. Перед записью — убедиться запуском, что
-подавление сработало и что подставленная в другой файл копия всё ещё валит
-прогон.
+A suppression is **narrow and verified**: the same class of finding in another
+file is reported as new and fails the run. Before adding an entry, run the scan
+to verify that the suppression works and that a copy placed in another file
+still fails the run.
 
-## Как пересматривать
+## Reviewing the list
 
-Список пересматривается, когда:
+Review the list when:
 
-- меняется устройство того, что подавлено;
-- обновляется AITriage: правила и базы сканеров меняются, подавленная находка
-  может смениться более точной;
-- запись не удаётся объяснить в одной строке — тогда это не принятый риск, а
-  отложенный дефект, и ему место в трекере, а не здесь.
+- the implementation behind a suppressed finding changes;
+- AITriage is updated: scanner rules and databases change, and a suppressed
+  finding may be replaced by a more precise one;
+- an entry cannot be explained in one line — it is then a deferred defect,
+  rather than an accepted risk, and belongs in the tracker, not here.
 
-Добавлять запись в список без строки в этой таблице нельзя: подавление без
-обоснования и есть тот механизм, из-за которого скан перестают читать.
+Do not add an entry to the list without a row in this table: suppressions
+without a rationale are precisely what causes people to stop reading scan results.
