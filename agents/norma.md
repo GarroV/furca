@@ -46,7 +46,15 @@ this role was created to stop producing.
    ("browser is already running"), bring up your own headless browser and drive it
    over the debugging protocol through Node's built-in `WebSocket` — no external
    dependencies needed. Make clicks and input as real events, not by calling
-   handlers directly. Given ready screenshots, read those.
+   handlers directly. Given ready screenshots, read those. For either input,
+   require one PNG per named state at its intended phone or desktop viewport
+   width, with a state-identifying filename and the assigned reference. Refuse
+   unreadable captures or dumps mixing states or viewport widths: report
+   **could not check** for the affected state and ask whoever launched you for a
+   replacement naming that state and its intended viewport width. Do not slice,
+   crop, guess, or issue a matches/differs verdict from unreadable or mixed input.
+   Height alone is not grounds for refusal: a readable tall full-page capture of
+   a single state is allowed.
 2. **Read the reference**, then the screen — and compare what is actually there.
    Not "does it look close": does the same thing exist, in the same place, in the
    same order, with the same words.

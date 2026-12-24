@@ -479,7 +479,12 @@ real events, not by calling handlers directly.
 
 **Take a screenshot into a file and put its path in the report** (`png`, one to
 three frames: the main state and what changed) — the path, never the picture. The
-browser is already open, the shot costs one command, and from it the dispatcher
+capture for each named state must be a separate PNG at its intended phone or
+desktop viewport width, with a state-identifying filename. Hand `norma` each path
+with its named state, viewport width, and matching reference. Do not combine
+different states or viewport widths into one full-page dump; a readable tall
+full-page capture of a single state is allowed. The browser is already open,
+the shot costs one command, and from it the dispatcher
 shows the owner what came out. The class of
 defects that is caught only by looking is 13% of the measurement: a confusing
 order, two rows of identical buttons, a hint that went missing. Neither a test nor
