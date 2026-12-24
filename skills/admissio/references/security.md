@@ -1,72 +1,68 @@
-# Гейт безопасности
+# Security gate
 
-Сверено 19.10.2026.
+Checked 19.10.2026.
 
-> **Решение владельца 19.10.2026:** AITriage остаётся — тонким детерминированным
-> ярусом. Формулировка: «тонкий, оставляй, пусть будет». VIGIL его не заменяет и
-> не дублирует: AITriage — быстрый гейт на каждый коммит, VIGIL — глубокий аудит
-> на вехах поверх, он же потребитель вывода сканера (`vigil ingest`).
+**Owner decision 19.10.2026:** retain AITriage as a thin deterministic layer.
+VIGIL neither replaces nor duplicates it: AITriage is the fast per-commit gate;
+VIGIL is the deeper milestone audit and consumes scanner output (`vigil ingest`).
 
-Это **прогон инструментов, а не юнит-тесты**: правило «тесты ради тестов не
-пишем» он не нарушает. Тест под каждый класс уязвимости — это набор, который
-переписывают при каждой правке; детерминированный скан ловит тот же класс один
-раз настроенным гейтом. Безопасность попадает в блокирующий набор по той же
-причине, что и типы: ошибка здесь **молчит и стоит дорого** — утёкший ключ,
-необойдённая авторизация, инъекция не краснеют сами, их не видно с первого
-запуска.
+This runs tools, not unit tests, and does not violate the rule against tests for
+their own sake. A test per vulnerability class becomes a suite rewritten after
+every change; a configured deterministic scan catches the same class. Security
+is blocking for the same reason as types: errors are **silent and expensive**.
+Leaked keys, missing authorization, and injection do not fail visibly on first run.
 
-Два уровня, не путать:
+Keep two levels distinct:
 
-- **Гейт на каждый коммит / в CI — AITriage.** Детерминированный, дешёвый,
-  воспроизводимый. Его место — рядом с линтом в наборе `admissio`.
-- **Глубокий аудит на вехах — VIGIL.** Разведка, аналитики по ролям,
-  доказательство каждой находки. Не гоняется на каждый коммит (дорого и не нужно):
-  перед релизом, после крупной фичи, по запросу. Сырой скан вердиктом не является
-  — см. скилл `aitriage` и `vigil-audit`.
+- **Per-commit / CI gate — AITriage.** Deterministic, cheap, repeatable; alongside
+  lint in the `admissio` check set.
+- **Deep milestone audit — VIGIL.** Reconnaissance, specialist analysis, proof for
+  each finding. Not on every commit: before release, after a major feature, or
+  on request. A raw scan is not a verdict; see `aitriage` and `vigil-audit`.
 
-## Обязательный набор
+## Mandatory set
 
-| Роль | Команда | Чем / почему |
+| Role | Command | Tool / rationale |
 |---|---|---|
-| Секреты | `gitleaks detect --redact` (и в pre-commit, и в CI) | ключ в коде или в истории — самый дешёвый для атакующего и самый дорогой для нас класс; ловится до пуша |
-| Детерминированный скан | `aitriage scan . --baseline` | semgrep + gitleaks под одним вердиктом; `--baseline` = «нет находок сверх принятого списка». Установка и триггеры — скилл `aitriage` |
+| Secrets | `gitleaks detect --redact` (pre-commit and CI) | a key in code or history is cheap to exploit and expensive for us; catch it before push |
+| Deterministic scan | `aitriage scan . --baseline` | semgrep + gitleaks under one verdict; `--baseline` means no findings beyond the accepted list; installation and triggers: `aitriage` skill |
 
-`--baseline` опирается на `.aitriage-baseline.json` + таблицу обоснований в
-`docs/security-baseline.md` проекта: **подавление без письменной причины
-запрещено** — иначе через месяц скан перестают читать. Шаблон —
-`templates/security-baseline.md` (если его нет, взять из FURCA).
+`--baseline` relies on `.aitriage-baseline.json` and the project's rationale table
+in `docs/security-baseline.md`. **Suppressions without written reasons are
+forbidden**; otherwise people stop reading the scan. Template:
+`templates/security-baseline.md` (obtain it from FURCA if missing).
 
-## Ситуативные проверки
+## Conditional checks
 
-Опция ставится только когда выполнено её условие.
+Enable an option only when its condition holds.
 
-| Проверка | Включать когда | Команда | НЕ включать когда |
+| Check | Enable when | Command | Do NOT enable when |
 |---|---|---|---|
-| SCA зависимостей | есть сторонние пакеты | `osv-scanner -r .` или `npm audit`/`pip-audit` в CI | кода без зависимостей нет, но тогда и проекта нет |
-| Скан IaC и образов | есть Terraform, Dockerfile, K8s-манифесты, Helm | `trivy config .` + `trivy image <tag>` | инфраструктура не описана в репозитории |
-| Укрепление CI-воркфлоу | проект собирается в GitHub Actions / GitLab CI | `zizmor .github/workflows` (или ручной чек: actions пиннятся по SHA, нет `pull_request_target` с checkout PR-кода, нет `${{ github.event.* }}` в `run:`, `permissions:` сужены) | CI нет |
-| Confused-deps / проверка имён пакетов | есть внутренние (приватные) пакеты | пиннинг реестра в `.npmrc`/`pip.conf`, запрет резолва внутреннего имени из публичного реестра | все зависимости публичные |
+| Dependency SCA | third-party packages exist | `osv-scanner -r .` or `npm audit`/`pip-audit` in CI | no dependencies (in practice, no project) |
+| IaC and image scan | Terraform, Dockerfile, K8s manifests, or Helm exist | `trivy config .` + `trivy image <tag>` | infrastructure is not described in the repository |
+| CI workflow hardening | GitHub Actions / GitLab CI builds the project | `zizmor .github/workflows`, or manually check SHA-pinned actions, no `pull_request_target` checkout of PR code, no `${{ github.event.* }}` in `run:`, narrow `permissions:` | no CI |
+| Dependency-confusion / package-name checks | internal private packages exist | pin registries in `.npmrc`/`pip.conf`; forbid resolving internal names from public registries | all dependencies are public |
 
-AI-слой (вызовы модели, агенты, тулзы, MCP, RAG) детерминированным сканом не
-проверяется полностью. При отдельном запросе владельца на глубокий аудит VIGIL
-включается роль `haruspex`: инъекция промпта, вывод модели в sink без проверки,
-избыточные полномочия агента, отравление MCP-тулзов. Такой аудит не запускается
-автоматически на каждый push или на каждой вехе; обычная задача проверяет
-изменённый путь и ближайший отказ, а отсутствие глубокого аудита отмечается явно.
+Deterministic scanning does not fully check AI layers (model calls, agents,
+tools, MCP, RAG). For an owner-requested deep VIGIL audit, enable `haruspex`:
+prompt injection, unchecked model output entering a sink, excessive agent
+authority, poisoned MCP tools. Do not launch such audits automatically on every
+push or milestone. Ordinary tasks check the changed path and its nearest failure;
+state explicitly when no deep audit was performed.
 
-## Проверка, что гейт настоящий
+## Prove the gate works
 
-Скан, который не падает на подставленной дыре, — не гейт. Сделать это **командой
-проекта** (`make porcha` или аналог), а не памятью человека:
+A scan that passes a planted vulnerability is not a gate. Make verification a
+**project command** (`make porcha` or equivalent), not a remembered action:
 
-- во временную копию файла положить фейковый секрет (`AWS_SECRET_ACCESS_KEY=...`)
-  и строку с инъекцией → прогон обязан дать `AUDIT FAILED` с внятной причиной;
-- убедиться, что подстановка применилась (если `sed` молча ничего не заменил,
-  «негативный прогон» ложно зелёный — проверено на VIGIL);
-- убрать подставленное → прогон снова чистый.
+- Put a fake secret (`AWS_SECRET_ACCESS_KEY=...`) and an injection into a temporary
+  file copy; the run must return `AUDIT FAILED` with an understandable reason.
+- Verify that corruption actually applied: a no-op `sed` makes a negative run
+  falsely green (observed with VIGIL).
+- Remove the corruption; the run must be clean again.
 
-## Свежесть
+## Currency
 
-Перепроверить набор инструментов **19.01.2027** или раньше по событию: сменился
-стек, AITriage обновил правила (подавленная находка могла смениться более
-точной), появился AI-слой. Канон версии AITriage — скилл `aitriage`.
+Recheck the tools **19.01.2027**, or earlier if the stack changes, AITriage updates
+rules (a suppressed finding may become a more precise one), or an AI layer is
+added. The `aitriage` skill is the version canon.

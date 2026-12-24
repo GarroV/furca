@@ -1,382 +1,310 @@
 # FURCA
 
-FURCA — система разработки с отдельными интеграциями Claude Code и Codex. На входе — одна фраза об идее
-продукта. Система подробно расспрашивает владельца по анкете, сама изучает, как
-похожее уже сделали другие, обсуждает только настоящие развилки, пишет спеку, план
-и разбивку на части — и после одного «ок» строит MVP сама. Пока она строит,
-владелец не нужен: вопросы уходят в Telegram, если поднят канал, а всё, что от
-них не зависит, продолжает строиться в любом случае.
+FURCA is a development system with separate Claude Code and Codex integrations.
+Start with a one-sentence product idea. It interviews the owner, researches
+existing solutions, discusses only unresolved choices, prepares specifications
+and a plan, then builds an MVP autonomously after approval. If configured,
+questions go through Telegram; unrelated work continues while answers are pending.
 
-Назначение — убрать из начала проекта ручную рутину (расспрос, поиск готовых
-решений, декомпозицию, надзор за исполнением) и не обнаружить в конце, что не
-хватает доступа к базе или домену.
+It removes repetitive project setup, research, decomposition, and supervision,
+and discovers missing database/domain access before the end.
 
-Идеология — по мотивам [github/spec-kit](https://github.com/github/spec-kit),
-реализация своя: набор команд для Claude Code, набор шаблонов и служба
-уведомлений. Сам процесс написан текстом, а не программой: код — это установщик,
-тесты и мини-сервер канала.
+Inspired by [github/spec-kit](https://github.com/github/spec-kit), with its own
+implementation: skills, templates, and a notification service. The process is
+written as instructions; executable code provides installers, checks, guards,
+adapters, and the channel server.
 
-**Первое знакомство или переданный репозиторий** — начать стоит с
-[docs/OVERVIEW.md](docs/OVERVIEW.md): что за система, какую задачу решает, чем
-отличается от spec-kit, что в ней проверено и что нет. README ниже — про то, как
-ей пользоваться.
+**New here or receiving this repository?** Start with
+[docs/OVERVIEW.md](docs/OVERVIEW.md) for purpose, design, comparison with spec-kit,
+evidence, and limitations. This README explains operation.
 
-## На чём она стоит
+## Principles
 
-- **Пока система работает, проект строится.** Это то, ради чего она собрана, и
-  условие, по которому заход считается состоявшимся: каждая волна даёт кусок
-  продукта, который можно открыть и показать, а мерило волны — работающий сквозной
-  сценарий, а не принятые блоки и зелёный прогон. Всё остальное — прогоны, гейты,
-  журналы, оснастка — накладные расходы: нужны ровно настолько, насколько помогают
-  строить, и не становятся содержанием работы. Служебные задачи копятся списком и
-  выносятся владельцу, а не берутся молча; сломанное чинится сразу, мелочь по
-  дороге — походя. Отчёт начинается с того, что пользователь теперь может сделать,
-  а не с чисел прогона. Правило введено 17.09.2026 после разбора, показавшего
-  обратное: система умела наказывать только за плохо проверенную сдачу и никак —
-  за непостроенное, и за неделю двух строек тестов написалось больше, чем продукта
-  ([#132](https://github.com/GarroV/furca/issues/132)).
-- **Тесты — там, где ошибка дорогая, и сразу.** Расчёты, деньги, права: ядро
-  проекта названо в его принципах поимённо, и там тест пишется до кода. Обвязка —
-  экраны, команды, ручки — проверяется живым запуском. Тест, не способный поймать
-  ошибку, не пишется, а найденный удаляется; число тестов достижением не считается.
-- **Вся истина о проекте — в файлах проекта.** Задачи, вопросы, решения и журнал
-  событий лежат в его репозитории. Поэтому упавшая сессия, кончившийся лимит
-  запросов или закрытый ноутбук стоят только времени: следующий запуск читает
-  файлы и продолжает с того же места, а не начинает заново.
-- **Вопрос владельцу стопорит только то, что от него зависит.** Остальное
-  строится дальше. «Решай сам» — валидный ответ; принятое без владельца решение
-  записывается и попадает в сводку, даже если сам вопрос забылся.
-- **Документы обновляются вместе с кодом**, иначе часть не считается сделанной.
-- **Личное живёт в профиле, а не в репозитории.** Площадки, бот, имена машин и
-  адрес репозитория системы задаются в `~/.claude/furca/profile.md`; ядро от них
-  не зависит. Проверяется тестом чистоты ядра.
-- **Язык разговора задаётся профилем** — ключ `language`: на нём система задаёт
-  вопросы анкеты, пишет документы проекта, журнал и сводки. Сами шаблоны и
-  команды остаются английскими: двух версий одного текста не бывает, они
-  расходятся. Демонстрационные данные в построенных продуктах — всегда
-  английские, независимо от этого ключа.
+- **While the system works, the product advances.** Every wave delivers a
+  demonstrable end-to-end capability, not merely accepted blocks or green checks.
+  Checks, gates, logs, and tooling support the product rather than replacing it.
+  Collect substantial administrative work for owner decisions; repair blockers
+  immediately and handle small incidental fixes along the way. Lead reports with
+  user capability, not counts. Introduced 17.09.2026 after two builds produced
+  more tests than product because unverified work was penalized but absent product
+  work was not ([#132](https://github.com/GarroV/furca/issues/132)).
+- **Test expensive silent failures immediately.** Name domain-core modules
+  (calculations, money, rights) in the constitution and test before code.
+  Exercise wiring — screens, commands, endpoints — live. Do not add tests that
+  cannot catch defects; remove them when found. Test counts are not achievements.
+- **Project files are the source of truth.** Tasks, questions, decisions, and
+  events live in the repository. Session/allowance/laptop interruptions cost
+  time, not the whole project context; restart reads files and resumes.
+- **Questions block only dependent tasks.** Delegation is valid; autonomous
+  decisions are recorded and appear in summaries.
+- **Update documents with code**; documentation is part of completion.
+- **Personal configuration belongs in profiles**, not source: platform, bot,
+  hostnames, and system repository in `~/.claude/furca/profile.md`. A core-purity
+  check enforces portability.
+- **Profile `language` controls owner communication and project documents**,
+  intake, log, and summaries. Any language is supported; English is the fallback.
+  Commands/templates have one English canon, not diverging bilingual copies.
+  Built-product demo data remains English regardless of this key.
 
-## Идентификаторы решений
+## Decision IDs
 
-Новые решения получают `D-` + UUID4 (32 строчных hex-символа), без общего
-счётчика: `python3 templates/state/new-decision-id.py`. При подготовке проекта
-ordo копирует генератор в `scripts/new-decision-id.py`. Независимые ветки могут
-создавать решения без резервирования номеров. Старые D001 и ссылки сохраняются.
-После слияния проверка проекта `bash scripts/check-state-ids.sh` отклоняет
-дубликаты в таблицах и Markdown-заголовках, включая смешанный формат.
-Подробности совместимости и восстановления —
-[правило ID решений](docs/decisions/2026-12-23-decision-ids.md).
+New decisions use `D-` + UUID4 (32 lowercase hex), without a shared counter:
+`python3 templates/state/new-decision-id.py`. Ordo copies the generator to
+`scripts/new-decision-id.py`. Independent branches need no number reservation.
+Keep legacy D001 and references. After merge,
+`bash scripts/check-state-ids.sh` rejects duplicate table/heading IDs, including
+mixed formats. Compatibility/recovery:
+[decision-ID rule](docs/decisions/2026-12-23-decision-ids.md).
 
-Append-only отмена решений, обработка активных ссылок задач и исторические
-исключения — [контракт отмены](docs/decision-cancellation.md).
+Append-only cancellation, active references, and historical exceptions:
+[cancellation contract](docs/decision-cancellation.md).
 
-Маршрутизация PUBLIC → приватный backlog с project-label, PRIVATE → собственный repo
-и проверка собственной issue каждой строки графа описаны в [docs/tracker-issues.md](docs/tracker-issues.md).
+PUBLIC → private backlog with project label, PRIVATE → own repository, and
+own-issue identity verification: [docs/tracker-issues.md](docs/tracker-issues.md).
 
-Границы ограничения блоков, целевые offline-проверки и точечное обновление guard —
+Block limits, targeted offline checks, and focused guard updates:
 [docs/wave-guard.md](docs/wave-guard.md).
 
-Сверка найденных production/test потребителей изменённого публичного API с
-выполненными targeted checks — [контракт focused приёмки](skills/fabrica/references/direct-consumers.md).
+Discovered production/test consumers reconciled with executed targeted checks:
+[focused acceptance contract](skills/fabrica/references/direct-consumers.md).
 
-Готовность зависимостей и активного pre-push в свежей копии до dispatch —
-[контракт worktree readiness](docs/worktree-readiness.md).
+Fresh-checkout dependencies and active pre-push before dispatch:
+[worktree-readiness contract](docs/worktree-readiness.md).
 
-Правила remote-host forward, offline-проверки и ограничение передачи секретов —
+Remote forwarding, offline verification, and secret-transfer restrictions:
 [remote-host brief](docs/remote-host-brief.md).
 
-## Установка
+## Installation
 
-По умолчанию установщик сохраняет прежний путь Claude Code. Для Codex используется
-отдельная команда `bash install.sh --runtime codex`: свои профили и модели, нативные
-роли и хуки, настройки Claude не меняются. Возможности и проверки двух путей описаны
-в [docs/runtimes.md](docs/runtimes.md). Установленные файлы сами по себе не доказывают,
-что клиент уже подхватил роли и доверяет хукам.
+Default installation keeps the Claude Code path. Codex uses
+`bash install.sh --runtime codex`, with separate profiles/model policy, native
+roles, and hooks; Claude settings are untouched. Capabilities and verification:
+[docs/runtimes.md](docs/runtimes.md). Installed files alone do not prove live
+client role discovery or hook trust.
 
-Ниже — прежний путь установки Claude Code; путь Codex описан по ссылке выше.
-Нужны: Claude Code и `git`. Плюс авторизованный `gh` (проверяется `gh auth
-status`) — без него всё работает, но репозиторий проекта и задачи в Issues
-система не создаст и сообщит об этом.
+The following describes Claude installation. Requirements: Claude Code and
+`git`; authorized `gh` (`gh auth status`) enables repository/Issues creation.
+Without it the workflow continues but reports those omitted operations.
 
-1. Склонировать репозиторий:
+1. Clone:
 
    ```
    git clone https://github.com/GarroV/furca.git
    cd furca
    ```
 
-2. Поставить команды:
+2. Install:
 
    ```
    ./install.sh
    ```
 
-   Установщик связывает команды системы и определения её агентов с личным
-   каталогом Claude Code и создаёт личный профиль из примера. Запускать повторно
-   безопасно: существующий профиль он не перезаписывает.
+   Links skills/agent definitions into the personal Claude directory and creates
+   a profile from the example, preserving an existing profile on reruns.
+   Registers the **continuity guard** on `Stop` in `~/.claude/settings.json`,
+   without duplicate registrations or changes to unrelated settings.
+   Invalid settings JSON is reported rather than overwritten.
 
-   Установщик также регистрирует **сторож непрерывности стройки** — хук на
-   событие `Stop` в `~/.claude/settings.json`. Чужие настройки он не трогает и
-   второй раз себя не добавляет; испорченный `settings.json` не переписывает, а
-   сообщает об этом.
+   Open sessions discover new agent definitions with a delay: on
+   `agent type not found`, retry later, then restart Claude Code if needed.
+   Hook registration is snapshotted at session startup; the continuity guard
+   does not become active in an already-open session until restart.
 
-   **В уже открытых сессиях новые определения агентов появляются с задержкой.**
-   Сразу после установки запуск блока может упасть с `agent type not found` —
-   обычно достаточно повторить чуть позже; не помогло — перезапустить Claude
-   Code.
+3. Configure `~/.claude/furca/profile.md`: arbitrary `language` (English
+   fallback), finished-product test platform, `stand_host` for block stands
+   (empty local, hostname remote with forwarding), Telegram, convergence limit.
+   Override `config.defaults.md` through the profile rather than editing defaults.
+   Store names/addresses only, never secret values.
 
-   **Сторож непрерывности в уже открытых сессиях не работает вовсе:** харнесс
-   снимает хуки снимком при старте сессии. После установки Claude Code нужно
-   перезапустить, иначе стройка будет останавливаться после каждого хода, и
-   выглядеть это будет как ожидание ответа владельца.
+   Agent definitions in `agents/` supply models automatically. The session
+   model for intake/spec/dispatcher cannot be switched internally; the owner
+   uses `/model` or `claude --model`. Commands advise on recommendation mismatches.
+   Codex model policy is separate; see runtimes documentation.
 
-3. Заполнить личный профиль — `~/.claude/furca/profile.md`. В нём: язык разговора
-   (`language`, по умолчанию английский), где запускать готовый продукт на
-   проверку (эта машина или ssh-хост), где поднимать стенды блоков
-   (`stand_host`: пусто — эта машина, имя хоста — стенды живут там, а сюда
-   пробрасываются порты), включён ли Telegram, лимит сверок со спекой. Дефолты, которые профиль перекрывает, лежат в `config.defaults.md` —
-   их править не нужно. Значения секретов в профиль не пишутся, только имена и
-   адреса.
+4. Optional notification channel: each owner uses **their own bot**, because
+   messages contain project internals. Create one through @BotFather, then
+   `docker compose up -d`; put URL/secret in `~/.claude/furca/channel.env`
+   and set `telegram: on`. Nothing needs enabling in the sessions.
 
-   Модели задавать не нужно: у агентов системы они заданы в их определениях
-   (`agents/`) и применяются сами. Из профиля не задаётся только **модель самой
-   сессии**: анкету, спеку и работу диспетчера выполняет она, и переключить её
-   изнутри система не может. Команды сообщают, если текущая модель расходится с
-   рекомендованной; переключается она через `/model` или `claude --model` при
-   запуске.
+   Hosting on the build machine uses `http://localhost:8090` without exposed
+   ports/network setup. A separate server permits receiving questions while the
+   workstation is off and requires external network verification.
+   Both modes: `channel/README.md`. Machine-specific hosting policy still applies.
 
-4. Необязательно, но лучше сразу — канал уведомлений. Общего бота система не
-   предоставляет: через него идут внутренности проектов, поэтому бот у каждого
-   **свой**. Завести его — минута у @BotFather, дальше `docker compose up -d`,
-   адрес и секрет в `~/.claude/furca/channel.env`, в профиле `telegram: on`. В
-   самих сессиях включать нечего.
+   **The Telegram plugin in Claude Code must be off**
+   (`enabledPlugins` in `~/.claude/settings.json`). Telegram allows one listener;
+   a plugin displaces the standing listener without visibly killing the bot.
+   A measured outage lasted twelve minutes.
 
-   Проще всего поднять канал **на той же машине, где идёт стройка**: тогда адрес
-   — `http://localhost:8090`, и не нужно ни открывать порты, ни настраивать сеть.
-   Отдельный сервер нужен ровно для одного — получать вопросы, когда рабочая
-   машина выключена; тогда добавляются доступ по сети и проверка снаружи, а не с
-   самого хоста. Оба пути — в `channel/README.md`.
+   Sending/notification rules: `templates/telegram-protocol.md`.
+   Without a channel, questions wait in project files rather than on a phone.
 
-   **Плагин Telegram в Claude Code при этом обязан быть выключен**
-   (`enabledPlugins` в `~/.claude/settings.json`). Telegram допускает одного
-   слушателя на бота: плагин поднимает второго, тот выбивает первого — и выбитый
-   не падает, а перестаёт получать сообщения при живом с виду боте. Проверено:
-   приём лежал двенадцать минут.
-
-   Что и когда система пишет владельцу — `templates/telegram-protocol.md`. Без
-   канала она работает, но вопросы будут ждать в файле, а не в телефоне.
-
-Что сделано и что пропущено, установщик печатает сам. Проверить систему целиком —
-прогнать все её наборы проверок одной командой; она печатает итог и краснеет,
-если упал хоть один:
+The installer reports installed/skipped work. Ordinary changes use bounded
+checks appropriate to the changed contract. Only for an explicitly requested
+full-system run:
 
 ```
 bash test/run-all.sh
 ```
 
-Раньше здесь стоял цикл `for t in test/*.test.sh; do bash "$t"; done` — он
-отдавал код последней итерации, поэтому падение любого набора, кроме последнего
-по алфавиту, оставляло прогон зелёным.
+It reports failure if any suite fails. The old
+`for t in test/*.test.sh; do bash "$t"; done` returned only the final suite's
+status, hiding earlier failures. Tests use isolated homes, not owner profiles/settings.
 
-Тесты изолированы: профиль и настройки пользователя они не трогают.
-
-Один из них — `test/channel-db.test.sh` — требует настоящего Postgres и
-интерпретатора с зависимостями канала и **падает**, если их нет: печатает, чего не
-хватает, вместо того чтобы пропустить проверку. Разовая подготовка — одна команда,
-после неё прогон находит окружение сам:
+`test/channel-db.test.sh` needs real Postgres and the channel Python environment.
+It fails with missing prerequisites rather than skipping. One-time setup:
 
 ```
 bash test/setup-channel-venv.sh
 ```
 
-Скрипт идемпотентен, ставит закреплённые версии из `channel/bot/requirements.txt`
-и кладёт venv в `~/.claude/furca/channel-venv` (переопределяется
-`FURCA_CHANNEL_VENV`). Postgres нужен свой, локальный: `pg_isready` должен
-отвечать.
+Idempotently installs pinned `channel/bot/requirements.txt` into
+`~/.claude/furca/channel-venv`, overridable with `FURCA_CHANNEL_VENV`.
+A reachable Postgres must answer `pg_isready`; follow the machine's hosting policy.
 
-## Как вести проект
+## Working with a project
 
-Команды вызываются словами, в обычном разговоре с Claude Code: отдельного CLI у
-системы нет.
+Invoke skills conversationally; the system has no separate product CLI.
+Internal names `ordo`, `fabrica`, `missio`, `cursus` name phases, not versions.
 
-Внутри они называются `ordo`, `fabrica`, `missio`, `cursus` —
-не версии системы, а разные фазы работы с проектом. Печатать эти имена не
-нужно, они нужны модели при подборе команды и читателю репозитория.
+### Start a project
 
-### Начать проект
+[The requirements procedure](skills/ordo/references/requirements.md) describes
+clarifying ambiguous terms with examples, preserving canonical requirements,
+and linking criteria to tasks/evidence. New packages have a checked coverage map;
+existing packages remain compatible. It covers setup, commands, staged acceptance,
+troubleshooting, and structural-validation limits.
 
-Requirement clarification and acceptance coverage are described in
-[the requirements procedure](skills/ordo/references/requirements.md): resolve
-ambiguous terms with examples, preserve canonical requirements, and link criteria
-to tasks and actual evidence. New packages include the checked map; existing
-packages remain compatible. The procedure documents installation, commands,
-staged acceptance, troubleshooting and the limits of structural validation.
+Say “new project” and describe the idea: owner intake, autonomous research,
+short unresolved-choice brainstorm, product naming, constitution/spec/plan,
+block contracts, and task graph. Finish with an authorized GitHub repository/Issues
+and a hard approval gate before building. Deployment has its own separate approval.
 
-Фраза «новый проект» и описание идеи. Дальше по порядку: анкета (единственная
-часть, где нужен владелец), автоматическое исследование, короткий брейншторм
-только по развилкам, которые исследование вскрыло, и пакет документов: принципы,
-спека, план, описание частей, граф задач. В конце — репозиторий на GitHub с
-задачами в Issues и остановка: пока владелец не скажет «ок», стройка не начнётся.
-Это единственная жёсткая остановка во всей системе.
+The intake starts from existing assets: idea, requirements, running product/users,
+code, data, design, fixed contract, deadline. Answers control later questions and
+constraints. Access is checked by actual commands, not claims.
 
-Анкета — главный артефакт системы. Она начинается с вопроса «что уже есть»
-(только идея, готовое ТЗ, работающий продукт с живыми пользователями, наработки
-кода, данные для переноса, дизайн, чужой контракт, срок), и от ответа зависит,
-какие вопросы будут дальше и какие правила включатся. Доступы она проверяет
-командой на месте, а не верит на слово.
+### Build
 
-### Отдать в стройку
+Say “build it.” Each parallel block has its own worktree. Acceptance requires
+applicable green checks and a real scenario, documents, and reconciliation.
+Questions do not stop unrelated work. Final independent spec review precedes
+running the product with isolated demo data on the configured test platform.
 
-Фраза «начинай стройку». Система раздаёт части продукта агентам — каждому своя
-копия репозитория, чтобы не мешали друг другу, — принимает работу только с
-зелёными тестами и живой проверкой сценария, задаёт вопросы, не останавливаясь на
-них, в конце сверяет построенное со спекой свежим взглядом и запускает продукт на
-проверочной площадке из профиля, с демо-данными.
+A **continuity guard holds the session** while graph work is actionable.
+Agent completion wakes it naturally; gaps between waves otherwise yield to the
+owner on a text-only response. The guard stays quiet while agents run, releases
+after stalled progress, and has intentional bounds: at most 12 holds/hour,
+60/build, and three turns without graph progress. Commits alone do not reset
+stall protection. Guard errors release rather than trap the session; this was
+verified with a deliberately broken hook.
 
-Стройка при этом **держит себя сама**. Ход сессии в Claude Code заканчивается,
-как только модель отвечает текстом, — и раньше стройка вставала ровно между
-частями: одна принята, следующая не запущена, будить сессию нечем. Теперь на
-каждой попытке закончить ход срабатывает сторож: пока в графе есть задача,
-которую можно взять, ход не отдаётся владельцу. Он молчит, пока работают агенты
-(их завершение и так вернёт сессию к работе), и отпускает стройку сам, если она
-несколько ходов не двигается, — чтобы остановка была видна, а не пряталась за
-крутящейся вхолостую сессией. Границы у него тесные и намеренные: не больше 12
-удержаний в час и не больше 60 на одну стройку, три хода без движения графа задач
-— и он отпускает сам. Коммиты движением не считаются, иначе обычная работа в
-репозитории обнуляла бы эту защиту. Сломанный сторож ход не запирает: любая его
-ошибка — это отпуск (проверено запуском с намеренно сломанным хуком).
+Stop one build:
+`python3 <путь-к-furca>/hooks/keep-building.py --stop <путь-к-проекту>`.
+Disable globally, including registration:
+`python3 <путь-к-furca>/hooks/keep-building.py --off`.
 
-Остановить одну стройку: `python3 <путь-к-furca>/hooks/keep-building.py --stop
-<путь-к-проекту>`. Выключить механизм совсем, во всех проектах и вместе с
-регистрацией: `python3 <путь-к-furca>/hooks/keep-building.py --off`.
+The same build invocation resumes after interruption. Do not shut down its
+machine or session while work is active.
 
-Та же фраза продолжает прерванную стройку — отдельной команды «продолжить» нет.
-Пока стройка идёт, машину лучше не выключать: она работает на ней.
+### Configure quality checks
 
-### Поставить проверки качества
+Say “quality gates” or ask which checks to install. Normally ordo installs
+configs/commands before product code and acceptance executes them. Invoke
+separately when adding a gate to an ongoing project or assessing a stack.
 
-Фраза «гейты качества» или «какие проверки поставить». Обычно это происходит само:
-`ordo` ставит конфиги и команды в репозиторий до первой строки кода, а приёмка
-блока их прогоняет. Команда нужна отдельно, когда проверку добавляют в уже идущий
-проект или когда надо понять, чем вообще держится качество кода в этом стеке.
+The six code roles are formatting, type-aware lint, types, tests with
+nondecreasing coverage, dead code, and module boundaries; security and FURCA
+state integrity complement them. Conditional checks state both when to enable
+and when to omit them, avoiding indiscriminate defaults.
 
-Каталог даёт шесть обязательных ролей проверок — формат, линт с типами, проверка
-типов, тесты с непадающим покрытием, мёртвый код, границы модулей — и ситуативные,
-у каждой из которых записано **и** условие включения, **и** условие невключения:
-без второго опция превращается в умолчание, которое кто-нибудь включит на всякий
-случай.
+### Read status
 
-### Посмотреть, что происходит
+Ask for build status: counts, active blocks, open questions, autonomous decisions,
+recent events, and next step. This read-only command never changes or resumes work.
 
-Фраза «статус стройки» — задачи по статусам, части в работе, вопросы, ожидающие
-ответа, решения, принятые без владельца, последние события и следующий шаг. Эта
-команда ничего не меняет и стройку не продолжает, её можно звать в любой момент.
+### Deploy to the target
 
-### Раскатать на боевую площадку
+Say “deploy it.” The MVP otherwise stays on its profile test platform.
+Target deployment uses the intake and **fresh explicit owner approval in the
+same conversation**, never merely green tests. Recheck access; tokens/hosts
+may have changed. Verify the actual external address, not only an internal response.
 
-Фраза «раскатай» или «выложи на сервер». Готовый MVP до этого остаётся на
-проверочной площадке из профиля: сама наружу система ничего не выкладывает.
-Раскатка на целевую площадку из анкеты — отдельный шаг и отдельное «да» владельца
-в том же разговоре, никогда не по факту зелёных тестов. Доступы к площадке
-команда перепроверяет заново, а не верит анкете: пока она заполнялась, токен мог
-истечь, а хост — переехать. Результат проверяется снаружи, по внешнему адресу —
-успешный ответ изнутри сервера не говорит о том, что продукт открывается у
-пользователей.
-
-## Уведомления и вопросы по ходу стройки
+## Notifications and questions
 
 ```bash
 bash channel/setup.sh
 ```
 
-Канал — бот, через который система задаёт вопросы и отчитывается; ответ на
-вопрос — обычный реплай в Telegram. Мастер спрашивает только токен бота, остальное делает сам, включая
-проверку сквозняком настоящим сообщением. **По умолчанию канал ставится локально**,
-на той же машине, где идёт стройка: тогда не нужны ни публикация порта, ни VPN.
-Спящая машина уведомлений не получает — ответы полежат в Telegram около суток и
-подхватятся при пробуждении, стройка в это время тоже стоит. Подробности и
-удалённый режим — [channel/README.md](channel/README.md).
+The channel bot carries questions/reports and receives normal Telegram replies.
+The wizard asks for the bot token and handles the rest, including a real-message
+end-to-end check under the applicable sending permissions.
+Default hosting is local to the build machine, requiring neither published port
+nor VPN, subject to that machine's policy. While asleep, builds stop and Telegram
+holds answers for about a day until wakeup. Remote mode:
+[channel/README.md](channel/README.md).
 
-## Проверка безопасности
+## Security checks
 
 ```bash
 aitriage scan . --baseline
 ```
 
-Известные и осознанно принятые находки лежат в `.aitriage-baseline.json`, а
-обоснование каждой — в [docs/security-baseline.md](docs/security-baseline.md).
-**Зелёный прогон означает «нет находок сверх этого списка», а не «находок нет»** —
-и подавление точечное: тот же класс находки в другом месте валит прогон.
+Explicitly accepted findings live in `.aitriage-baseline.json`, each with a
+written rationale in [docs/security-baseline.md](docs/security-baseline.md).
+**Green means no findings beyond that list, not no findings.** Suppression is
+narrow: the same class elsewhere must fail.
 
-Скан, который краснеет всегда и по известной причине, перестают читать, а следом в
-том же красном теряется первая настоящая находка. Поэтому список подавленного
-ведётся письменно и пересматривается: условия — в том же документе.
+An always-red scan for a known cause stops being read, hiding new findings.
+Maintain and periodically reconsider the written accepted list under that document.
 
-## Что готово, а что нет
+## Status and limitations
 
-Система собрана не до конца, и это стоит знать до первого запуска. Снимок
-состояния — [docs/STATUS.md](docs/STATUS.md): что работает, что нужно от
-владельца, какие решения приняты по ходу. Задачи —
-в [Issues](https://github.com/GarroV/furca/issues), план реализации —
-в [docs/plans/2026-07-29-forge-v1.md](docs/plans/2026-07-29-forge-v1.md).
+Read [docs/STATUS.md](docs/STATUS.md) for the work snapshot, owner prerequisites,
+and decisions; [Issues](https://github.com/GarroV/furca/issues) for tracked work;
+[implementation plan](docs/plans/2026-07-29-forge-v1.md) for original implementation.
 
-Коротко: команды выше написаны, покрыты тестами и обкатаны на служебном проекте —
-от одной фразы до работающего продукта, без владельца. Канал уведомлений
-развёрнут и проверен в обе стороны 07.08.2026: отправка доходит, ответ владельца
-забирается. По итогам собственных прогонов система заводит задачи на свои
-шероховатости в [Issues](https://github.com/GarroV/furca/issues) — это и есть
-точный счёт сделанного и открытого, в README он устаревал бы за день. Не
-проверено: анкета на живом человеке (нужно около получаса времени владельца) и
-раскатка на настоящую площадку.
+The commands were exercised on a disposable system project from idea to working
+product. Channel transport was verified both ways on 07.08.2026. Run retrospectives
+feed [Issues](https://github.com/GarroV/furca/issues), which are the authoritative
+work inventory rather than a README count. Historical evidence does not establish
+a human intake trial or real target deployment; see the dated overview evidence.
+The canonical commands/templates are English; project output remains profile-driven.
 
-## Что где лежит
+## Repository layout
 
 ```
-skills/               команды системы, по каталогу на каждую
-agents/               роли агентов стройки: блок-агент, исполнитель, поисковик,
-                        смотрящий. Модель роли живёт здесь и применяется сама
-channel/              бот и мини-сервер уведомлений: разворачивается на той же
-                        машине или на отдельном хосте, если вопросы нужны при
-                        выключенной рабочей машине
-templates/            шаблоны, которые они заполняют:
-  intake.md             стартовая анкета — самый проработанный шаблон
-  constitution.md       принципы проекта
-  spec.md               что строим
-  plan.md               как строим
-  block.md              описание одной части продукта
-  block-agent-brief.md  задание агенту на часть: собирается из шаблона, а не
-                          пишется каждый раз заново
-  research-report.md    итог исследования, кончается развилками
-  retro.md              разбор прогона: что мешало системе
-  issue-style.md        как система пишет задачи и комментарии в трекер
-  telegram-protocol.md  что и когда система пишет владельцу
-  state/                форматы файлов состояния: задачи, вопросы, решения, журнал;
-                          check-ids.sh — проверка уникальности номеров, копируется
-                          в проект и идёт шагом его CI
-hooks/                механизмы, которые работают без участия модели:
-  keep-building.py      сторож непрерывности — не отдаёт ход владельцу, пока в
-                          графе есть работа, которую можно взять; он же удерживает
-                          ход перед компактом, чтобы добытое успело лечь в файлы
-  guard-commit-scope.py страж состава коммита — сплошной `git add` не уносит в
-                          коммит чужую работу из общего дерева
-  guard-wave-width.py   сторож запуска блок-агента — не на одних служебных
-                          задачах, не шире потолка волны и запаса памяти,
-                          не с незаполненным {{…}} в брифе
-  guard-image-reads.py  страж изображений — скриншот не попадает в контекст
-                          дорогой роли, сверку экрана делает смотрящий
-  guard-state-ids.py    страж идентификаторов — две сессии не занимают один
-                          номер в файлах состояния; после их слияния ссылки
-                          разрешаются, но ведут не туда
-config.defaults.md    дефолты системы; личное — в профиле, не здесь
-install.sh            установщик
-test/                 тесты системы и заполненные примеры-фикстуры
-  run-all.sh            прогон всех наборов с честным итогом и кодом возврата
-docs/                 дизайн системы, план реализации, статус, исследования
+skills/               workflow commands, one directory each
+agents/               named build roles and their model definitions
+channel/              bot and HTTP notification service; local or remote host
+templates/            project document templates:
+  intake.md             starting questionnaire
+  constitution.md       project principles
+  spec.md               what to build
+  plan.md               how to build
+  block.md              one product block
+  block-agent-brief.md   reusable block-agent assignment contract
+  research-report.md    research findings ending in unresolved choices
+  retro.md              system obstacles found during a run
+  issue-style.md        tracker writing standard
+  telegram-protocol.md  owner notifications
+  state/                tasks/questions/decisions/log formats; standalone ID checks
+hooks/                mechanisms independent of model memory:
+  keep-building.py      continuity and pre-compaction state reminder
+  guard-commit-scope.py prevents blanket staging of other work
+  guard-wave-width.py   block capacity/chores/unfilled {{…}} guard
+  guard-image-reads.py  reserves screenshot reading for the visual checker
+  guard-state-ids.py    prevents duplicate state IDs
+config.defaults.md    system defaults, overridden in personal profiles
+install.sh            runtime installer
+test/                 checks and completed synthetic fixtures
+  run-all.sh            explicitly requested full-suite entry point
+docs/                 design, implementation plan, status, research
 ```
 
-Шаблоны отделены от команд: чтобы изменить формулировку вопроса в анкете или
-состав спеки, трогать команды не нужно. Начатые проекты от правки шаблонов не
-ломаются — их документы самодостаточны и от системы не зависят.
+Templates are separate so question/spec wording changes do not require command
+changes. Existing project documents are self-contained and do not depend on
+future template revisions.
 
-Дизайн системы целиком, с обоснованием решений:
+Full system design and rationale:
 [docs/specs/2026-07-29-forge-design.md](docs/specs/2026-07-29-forge-design.md).

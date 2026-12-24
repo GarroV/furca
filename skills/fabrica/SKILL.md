@@ -1,150 +1,116 @@
 ---
 name: fabrica
-description: Строит FURCA-проект автономно до работающего MVP — читает граф задач, запускает блоки параллельно в изолированных копиях репозитория, принимает их с тестами и смоуком, задаёт владельцу только настоящие развилки и не останавливается на них, сверяет результат со спекой и запускает продукт на тестовой площадке. Триггеры (RU) "начинай стройку", "строй", "запусти стройку", "продолжай стройку", "forge build". Триггеры (EN) "build it", "start the build", "resume the build", "forge build". Одна и та же команда и начинает стройку, и продолжает её после падения сессии.
+description: Builds a FURCA project autonomously into a working MVP — reads the task graph, runs blocks in parallel isolated worktrees, accepts them with tests and smoke checks, asks the owner only genuine choices without blocking unrelated work, reconciles the result with the spec, and starts it on the test platform. Invocation aliases (RU) "начинай стройку", "строй", "запусти стройку", "продолжай стройку", "forge build". Invocation aliases (EN) "build it", "start the build", "resume the build", "forge build". The same command starts a build and resumes after session failure.
 ---
 
 # fabrica
 
-Диспетчер автономной стройки. Работает долго и без владельца: раздаёт блоки
-агентам, принимает их результат, задаёт вопросы, не блокируясь на них, сверяет
-готовое со спекой и запускает продукт.
+Autonomous build dispatcher: assigns blocks, accepts results, asks nonblocking
+questions, reconciles the product with the spec, and runs it without requiring
+the owner's continuous presence.
 
-**Старт и продолжение — это одна и та же команда.** Никакого отдельного
-«продолжить» не существует: любой запуск начинается с чтения файлов состояния и
-продолжает с того места, которое в них записано.
+**Starting and resuming are the same command.** Every invocation reads state files
+and continues from their recorded position.
 
-## Ради чего всё это — читать первым
+## Purpose — read first
 
-**Пока система работает, проект строится.** Это не лозунг, а условие, по которому
-заход считается состоявшимся. Всё остальное в этом скилле — прогоны, гейты,
-изоляция копий, уборка, журнал — накладные расходы, которые нужны ровно настолько,
-насколько они помогают строить. Решение владельца 17.09.2026, дословно: «основной
-акцент что ПРОЕКТ ДОЛЖЕН СТРОИТЬСЯ. все время работы фурки ПРОЕКТ ДОЛЖЕН
-СТРОИТЬСЯ. Ради этого мы собирали его».
+**While the system is working, the product advances.** This defines a successful
+run. Checks, gates, worktree isolation, cleanup, and logging are overhead justified
+by their contribution to building. Owner decision 17.09.2026.
 
-1. **Каждая волна даёт кусок продукта, который можно открыть и показать.** Заход,
-   не сдвинувший продукт, — сбой захода, а не разумная осторожность (шаг 2).
-2. **Служебные задачи не становятся содержанием работы.** Оснастка, форматы
-   отчётов, журналы, гейты, переезды на новые правила системы — копятся списком и
-   выносятся владельцу: что накопилось, что предлагается взять, насколько из-за
-   этого подождёт продукт. Решает он.
-   **Без жести:** мелочь, которая делается попутно за минуты по дороге к
-   продуктовой задаче, делается молча и упоминается строкой в отчёте — иначе
-   владелец становится узким местом на ровном месте. Граница простая: занимает
-   заход или тормозит продукт — вопрос владельцу; делается походя — делается.
-   **Сломанное чинится сразу и без вопроса:** красная сборка, упавший стенд, битая
-   миграция — это не служебная задача, а блокер стройки; пока не починено, пункт 1
-   не выполняется. Починил — строка в отчёт.
-   **«Красное не из моих файлов» — диагноз, а не разрешение.** Проверка, которую
-   не трогал ни один блок, упавшая — та же красная сборка: поверх неё не
-   коммитят и не сливают, в отчёте она идёт первой строкой с именами тестов.
-   Число прошедших отчёт не открывает никогда: рядом с красной строкой оно
-   читается как «всё хорошо». Замерено: сессия написала «мои файлы чисты,
-   остальные 2933 теста прошли» над красной проверкой утечки и закоммитила;
-   гейт простоял на `main` красным, пока владелец не спросил, почему тестов
-   так много (#139).
-3. **Тесты пишутся там, где ошибка дорогая, и сразу** — расчёты, деньги, права.
-   Обвязка (экраны, команды, ручки) проверяется живым запуском: открыл, нажал,
-   посмотрел. Тест, не способный поймать ошибку, не пишется, а найденный —
-   удаляется. **Число тестов достижением не считается** и в отчёт первой строкой не
-   идёт никогда.
-4. **Отчёт — на языке пользователя.** Первая строка: что человек теперь может
-   сделать, чего не мог. Числа прогона ниже, как подтверждение «не сломали».
-5. **Мерило волны — работающий сквозной сценарий**, а не принятые блоки и зелёный
-   прогон.
+1. **Every wave delivers a demonstrable product capability.** A run with no
+   product progress is a failed run, not prudent caution (step 2).
+2. **Administrative work must not become the work itself.** Collect tooling,
+   report formats, logging, gates, and system-policy migrations for the owner:
+   accumulated work, proposed selection, and product delay. The owner decides.
+   Small incidental fixes taking minutes on the product path are done and
+   reported briefly; work consuming a run or delaying the product requires a decision.
+   **Repair broken builds, stands, or migrations immediately without asking**:
+   these block product work, rather than being optional administration. Report the fix.
+   **An unrelated red check is still blocking**, not permission to commit/merge.
+   Lead the report with the failed check names, never passing counts that obscure
+   failure. A measured case committed over a leakage failure while citing 2933
+   passing tests; main stayed red until the owner investigated (#139).
+3. **Test expensive silent failures immediately**: calculations, money, rights.
+   Exercise wiring (screens, commands, endpoints) through real flows. Do not add
+   tests incapable of catching a defect; remove such tests. **Test counts are not
+   achievements** and never lead reports.
+4. **Report in the user's language.** Lead with what a person can now do.
+   Check counts follow as evidence that it works.
+5. **Judge waves by a working end-to-end scenario**, not accepted blocks or green runs.
 
-Дальше идут правила, которые всё это обслуживают. Если правило ниже мешает пункту
-1 — это дефект правила: выполни пункт 1, а про правило заведи задачу в беклоге
-системы (шаг 8).
+The remaining rules serve these goals. If a rule obstructs goal 1, treat it as a
+rule defect: deliver the product capability and record a system-backlog task
+(step 8), respecting owner permissions and safety boundaries.
 
-## Границы
+## Boundaries
 
-- **Гейт уже должен быть пройден.** Стройка начинается только после того, как
-  владелец утвердил пакет документов. Ищи в `progress.md` строку, содержащую
-  «Владелец утвердил пакет документов» — её пишет команда подготовки проекта,
-  когда владелец говорит «ок». Её нет — спроси владельца прямо сейчас и, получив
-  «ок», **запиши её сам** тем же текстом: `YYYY-MM-DD HH:MM [dispatcher] Владелец утвердил пакет документов,
-  стройка разрешена`. Без этой записи следующая сессия спросит второй раз, а
-  «кажется, он был не против» — не утверждение.
-  **Единственное исключение — служебный прогон самой системы**, и оно работает
-  только при выполненном проверяемом условии: в анкете проекта прямо написано, что
-  продукт создан для обкатки системы и выбрасывается. Тогда указание владельца
-  «проверь стройку» и есть разрешение, но записать это надо честно и полностью:
-  `[dispatcher] Стройка начата без утверждения пакета: служебный прогон обкатки
-  системы, продукт выбрасывается (основание: <дословное указание владельца>)`.
-  Ни при каких других обстоятельствах гейт не обходится: «это же просто проверка»
-  про настоящий продукт — рационализация, а не основание.
-- **Раскатка на целевую площадку сюда не входит.** Продукт запускается только на
-  тестовой площадке из настроек. Раскатка — отдельная команда и отдельное
-  подтверждение владельца.
-- **Никаких догадок сверх файлов состояния.** Всё, что диспетчер знает, он знает
-  из `tasks.md`, `questions.md`, `decisions.md`, `progress.md` и документов в
-  `docs/furca/`. Кодовая база не перечитывается ради восстановления картины.
-- **Твой контекст — общий ресурс стройки, а не твоё личное дело.** Стоимость
-  растёт квадратично: всё прочитанное перечитывается на каждом следующем ходу, а
-  ходов у диспетчера сотни. Поэтому вывод узкий (`sed -n`, точечный `grep`,
-  `| head`), длинные прогоны — в файл с последующим грепом, а не в терминал
-  целиком, и ничего не перечитывается «чтобы освежить». Замер: 490 ходов
-  диспетчера обошлись в 194 млн токенов чтения кэша при 232 тысячах символов
-  фактически полученных результатов — платил не объём данных, а их долгая жизнь.
-- **Картинки не читает никто, кроме роли сверки.** Скриншот весит 30-180 тысяч
-  токенов и живёт в контексте до конца сессии; сверку экрана с эталоном делает
-  `norma` и возвращает текст (шаг 3). Хук это и так запретит —
-  знать причину нужно, чтобы не считать запрет поломкой.
-- **Ничего необратимого без владельца:** удаление данных, платные ресурсы,
-  публикация наружу, изменения в боевых системах.
-- **Слово владельца выше сторожа непрерывности.** Механизм, который держит ход,
-  создан против твоей забывчивости, а не против его решений: сказал остановиться —
-  снимаешь режим (`--stop`) и останавливаешься, а не продолжаешь, потому что
-  «в графе ещё есть задачи».
+- **The document gate must already be passed.** Find the compatibility marker
+  `Владелец утвердил пакет документов` in `progress.md`, written by setup after
+  owner approval. If absent, ask now; after approval record the same marker:
+  `YYYY-MM-DD HH:MM [dispatcher] Владелец утвердил пакет документов, стройка разрешена`.
+  Without it the next session asks again; assumed non-objection is not approval.
+  **Sole exception: a disposable system trial**, only when the intake explicitly
+  states that the product exists to exercise the system and will be discarded.
+  An owner request to test the build then authorizes it; record the exception,
+  disposable nature, and authorization basis clearly. Preserve the legacy record
+  shape `[dispatcher] Стройка начата без утверждения пакета: служебный прогон обкатки системы, продукт выбрасывается (основание: <дословное указание владельца>)`;
+  describe the authorization neutrally rather than copying conversational speech.
+  A real product being tested is not this exception.
+- **Production/target deployment is excluded.** Run only on configured test
+  platform. Deployment requires a separate command and owner approval.
+- **No guesses beyond state files.** Reconstruct from `tasks.md`, `questions.md`,
+  `decisions.md`, `progress.md`, and `docs/furca/`, not rereading the codebase.
+- **Context is a shared build resource.** Every read is reread over hundreds of
+  turns; use narrow `sed -n`, targeted `grep`, `| head`, logs to files and
+  filtered summaries, and no refresh rereads. A measured 490-turn dispatcher
+  consumed 194 million cached-input tokens for 232 thousand characters of results.
+- **Only the visual checker reads images.** Screenshots cost 30–180 thousand
+  tokens and persist throughout the session. `norma` compares and returns text
+  (step 3); the hook restriction is intentional.
+- **Nothing irreversible without the owner:** data deletion, paid resources,
+  external publication, changes to production systems.
+- **Owner instructions override continuity.** On a stop request disable mode
+  (`--stop`) and stop; remaining graph work does not authorize continuing.
 
-## Шаг 0 — настройки и предполётная проверка
+## Step 0 — settings and preflight
 
-**Пролог соразмерен заходу.** Полный список ниже написан для захода, который
-будет строить часами. Замерено 17.09.2026: на коротком остатке окна пролог
-(профиль, дефолты, канал, входящие, непрерывный режим, модель, предупреждение,
-защита от сна, две проверки формата, пять файлов состояния) съедал десяток
-вызовов, и заход физически состоял из него и записи в журнал.
+**Keep preflight proportional.** The full list supports hours of building.
+On 17.09.2026, short runs spent roughly ten calls on configuration, channel,
+inbox, continuity, models, warnings, sleep protection, format checks, and state,
+leaving only a log entry as output.
 
-Поэтому, когда окна осталось мало (меньше примерно пятой части) или заход
-заведомо короткий, **обязательны только три вещи**: настройки (пункт 1, без них
-неизвестен язык и площадка), файлы состояния (шаг 1) и то, чем ты собираешься
-строить. Остальное откладывается и называется одной строкой в журнале:
+For an intentionally short run or roughly the last fifth of a window, only
+settings (1), state files (step 1), and the means of building are mandatory.
+Defer other preparation, naming it in one log line:
 
-- **канал** — если владелец сейчас в терминале, ответ он даст здесь; проверка
-  канала нужна тому заходу, который останется без него;
-- **непрерывный режим** — включается перед первым блоком, а не перед чтением
-  файлов; волна не планируется — режим не нужен вовсе;
-- **защита от сна** — то же: она нужна долгой волне, а не разговору;
-- **проверки формата пакета и состояния** — служебные; красные они остановят
-  заход, но зелёные не приблизят его ни на шаг, поэтому на коротком заходе идут
-  в конце, вместе с коммитом, а не перед работой;
-- **сообщения владельцу о модели и о том, что стройка идёт на этой машине** —
-  одной строкой вместе, а не тремя подряд.
+- Channel: an owner present in the terminal can answer there; probe before unattended work.
+- Continuity: enable before the first block, not before reading files; no wave means no mode.
+- Sleep protection: for long waves, not discussion.
+- Package/state format checks: run with the final commit on short runs rather
+  than spending the run on green administrative evidence. Red results still block.
+- Model/local-machine notices: combine in one line instead of three.
 
-Пролог длиннее полезной части захода — сам по себе сбой захода (шаг 2), и в
-журнале он выглядит именно так, а не как «подготовка прошла успешно».
+A preflight longer than useful work is itself a failed run (step 2), not
+successful preparation.
 
-1. Прочитай `~/.claude/furca/profile.md` → `forge_home`; затем
-   `<forge_home>/config.defaults.md`; значения профиля перекрывают дефолты.
-   Нужны: `language`, `session_model_recommended`, `agent_models`,
-   `converge_limit`, `test_platform`, `stand_host` (и `stand_root`, если задан),
-   `telegram`.
-   **`stand_host` — где поднимаются стенды блоков и приёмки**, а не готовый
-   продукт (это `test_platform`, шаг 7). Пусто — на этой машине; имя хоста —
-   все стенды стройки живут там, а сюда пробрасываются только порты (шаг 2,
-   «Каждому параллельному блоку выдай изолированный стенд»).
-   **`language` — язык разговора с владельцем и документов проекта.** На нём ты
-   пишешь в терминал и в канал, на нём ведёшь журнал и сводки, его же передаёшь
-   агентам в задании. Сама система написана по-английски независимо от этого
-   ключа: её тексты читает не только владелец, но и любой, кому её передали.
-   Профиля нет — остановись и скажи владельцу запустить `install.sh` из
-   репозитория системы: без `forge_home` неизвестны ни площадка, ни лимит сверок,
-   ни где лежит протокол уведомлений, а угадывать их нельзя.
-2. Убедись, что это FURCA-проект: есть `docs/furca/` и `tasks.md`. Нет — скажи об
-   этом и остановись, ничего не создавая: подготовка проекта — другая команда.
-3. **Проверь канал уведомлений запуском, пока не начал.** `telegram: on` —
-   спроси сам канал, а не наличие настроек: адрес и секрет лежат в
+1. Read `~/.claude/furca/profile.md` → `forge_home`, then
+   `<forge_home>/config.defaults.md`; profile overrides defaults.
+   Read `language`, `session_model_recommended`, `agent_models`,
+   `converge_limit`, `test_platform`, `stand_host`, optional `stand_root`,
+   and `telegram`.
+   **`stand_host` hosts block and acceptance stands**; `test_platform` hosts
+   the finished product (step 7). Empty means local; a hostname means stands run
+   there and only ports are forwarded here (step 2).
+   **Arbitrary `language`, English fallback, governs owner communication and
+   project documents**: terminal, channel, log, summaries, agent briefs. System
+   sources remain English for other readers.
+   Missing profile → stop and ask for `install.sh` from the system repository:
+   never guess `forge_home`, platform, convergence limit, or notification protocol.
+2. Verify `docs/furca/` and `tasks.md`; otherwise explain and stop without
+   creating anything. Preparation is another command.
+3. **Probe notifications before work.** For `telegram: on`, use the channel
+   itself, not mere session settings; address/secret are in
    `~/.claude/furca/channel.env`.
 
    ```bash
@@ -152,635 +118,428 @@ description: Строит FURCA-проект автономно до работ�
    curl -s --max-time 8 "$CHANNEL_URL/healthz"
    ```
 
-   Три разных исхода, и путать их нельзя:
+   Distinguish:
+   - `status: ok`: channel ownership and delivery work.
+   - `503` with `polling down`: channel lives but a second listener took
+     replies. Telegram permits one listener and displaces the first. A session's
+     Telegram plugin is a common cause; settings enable it, not a launch flag.
+     Sending still works, so the owner may answer a question that will never
+     arrive. Explain this directly in the terminal.
+   - Empty response, timeout, or disconnection: channel hung/down, not no answers
+     (step 4's channel-silence rule).
 
-   - **`status: ok`** — канал твой и работает, вопросы дойдут.
-   - **`503` с `polling down`** — канал жив, но **приём ответов отобран**:
-     кто-то поднял второго слушателя того же бота. Telegram допускает одного, и
-     вылетает при этом **первый**, то есть отобрали именно у канала. Чаще всего
-     это включённый плагин Telegram в чьей-то сессии — он поднимается настройкой,
-     а не флагом запуска, поэтому «перезапустить без флага» не помогает. Отправка
-     при этом работает: владелец увидит вопрос и ответит, а ответ не дойдёт
-     никогда. Скажи об этом в терминал прямо.
-   - **Не ответил вовсе** (пустой ответ, таймаут, обрыв) — канал завис или лежит.
-     Это не то же самое, что «ответов нет»: см. правило о молчании канала в шаге 4.
-
-   Любой исход кроме первого — одна явная строка владельцу **в терминал**:
-   уведомления работать не будут, вопросы будут копиться только в файле. Стройку
-   это не отменяет. Запиши исход в журнал: следующая сессия иначе будет гадать,
-   почему владелец не отвечал. Правила отправки —
-   `<forge_home>/templates/telegram-protocol.md`.
-4. **Включи непрерывный режим стройки** — до первого запуска блока:
+   Any nonhealthy result: one explicit terminal warning that notifications will
+   not work and questions accumulate in files. Continue building; log the outcome
+   so the next session knows why answers did not arrive.
+   Sending rules: `<forge_home>/templates/telegram-protocol.md`.
+4. **Enable continuity before the first block:**
 
    ```bash
-   python3 <forge_home>/hooks/keep-building.py --check   # механизмы и остаток лимита
-   python3 <forge_home>/hooks/keep-building.py --start .  # включить для этого проекта
+   python3 <forge_home>/hooks/keep-building.py --check   # mechanisms and remaining allowance
+   python3 <forge_home>/hooks/keep-building.py --start .  # enable for this project
    ```
 
-   Что это. Ход в Claude Code заканчивается, как только ты выдаёшь текст без
-   вызова инструмента, — управление уходит владельцу, и стройка стоит, пока он не
-   напишет. Сторож на событии `Stop` не даёт ходу закончиться, пока в графе есть
-   задача, которую можно взять. Он не заменяет работу и ничего не решает за тебя:
-   он только не позволяет молча отдать ход посреди стройки.
-   Почему без него нельзя: до сторожа непрерывность держалась на пробуждении
-   сессии по завершении фонового агента и рвалась ровно в стыке между волнами, где
-   живых агентов нет. На живом прогоне это выглядело так: диспетчер написал «беру
-   следующую волну» и закончил ход, а владелец обнаружил остановку сам.
-   `--start` идемпотентна, снимается `--stop`. Сторож удерживает только твою
-   сессию, молчит, пока работают фоновые агенты, и сам отпускает ход, если стройка
-   перестала двигаться. **Зови `--start` сам, из своей сессии**: владелец маркера
-   берётся из окружения в этот момент, и именно так сторож отличает тебя от
-   соседних сессий, открытых в том же проекте. Раньше маркер доставался «первой
-   сессии, дошедшей до `Stop`», а это как раз не ты — ты занят и ходов не
-   заканчиваешь: 15.09.2026 маркер перехватила сессия ремонта, стройка потеряла
-   непрерывный режим, а посторонняя сессия три хода подряд получала приказ строить
-   чужой проект и требование закоммитить не своё состояние. Маркер без владельца
-   (стройка начата старой версией) достанется той сессии, которая первой сдвинет
-   `tasks.md` или `progress.md`, — то есть тоже тебе.
-   **Волна идёт до отказа по лимиту — останова по проценту больше нет** (решение
-   владельца 25.09.2026). Остаток окна этой сессии не знает никто: работа идёт
-   через оркестратор, подписки переключаются, а снимок расхода обновляется
-   рывками и принадлежит неизвестно какой учётке. Механизм, сворачивавший стройку
-   по этому числу, ошибался в обе стороны и обе дорого (#151, #156), поэтому снят
-   вместе с ограничителем ширины волны.
-   Отсюда единственное, что теперь защищает работу: **цена обрыва должна быть
-   мала**. Состояние коммитится по ходу — сторож напоминает об этом каждые два
-   хода расхождения с HEAD и не замолкает, пока не закоммитишь; в брифе блока
-   требуй коммит **и пуш** после каждой закрытой задачи. Отказ придёт посреди
-   действия и без предупреждения — уцелеет ровно то, что в `origin`.
-   **Владелец сказал остановиться — сними режим первым же действием**, до любых
-   объяснений: `--stop`. Сторож не знает, что тебе написали: он видит только граф
-   задач и вернёт тебя к работе, а со стороны это выглядит как система, которая
-   не слушается. «Стоп», «хватит», «останови стройку», «отмена» — этого
-   достаточно, переспрашивать не надо. Полностью выключить сторожа во всех
-   проектах владелец может сам одной командой:
+   A text-only response ends a Claude Code turn and yields to the owner.
+   The Stop guard holds it while actionable graph work remains; it does not
+   replace work or make decisions. Before this guard, completion wakeups could
+   not bridge gaps between waves with no live agents.
+   `--start` is idempotent; `--stop` disables. It holds only your session,
+   stays silent while agents run, and releases after stalled progress.
+   **Invoke start yourself from your own session** to bind ownership from the
+   environment. The old first-Stop ownership rule let a repair session seize
+   continuity on 15.09.2026 and receive three turns of unrelated build commands.
+   An old ownerless marker is claimed by the first session advancing
+   `tasks.md` or `progress.md`.
+
+   **Run until an actual allowance failure; do not stop at a percentage**
+   (owner decision 25.09.2026). Orchestrated subscriptions switch and usage
+   snapshots are intermittent with uncertain accounts; nobody knows the true
+   remaining window. Percentage shutdown failed expensively both ways (#151, #156)
+   and was removed with the allowance-based width limiter.
+   **Keep interruption cheap:** commit throughout; the guard repeats reminders
+   every two turns of HEAD divergence until committed. Brief blocks to commit
+   **and push** each finished task; failures can interrupt without warning and
+   only work in `origin` survives.
+
+   **On any owner stop request, disable first**, before explaining: `--stop`.
+   The guard sees the graph, not messages; otherwise it forces unwanted work.
+   RU inputs `Стоп`, `хватит`, `останови стройку`, `отмена` suffice without
+   reconfirmation. Global owner disable:
    `python3 <forge_home>/hooks/keep-building.py --off`.
 
-   **Ширина волны ограничена машиной — механизмом, а не памятью диспетчера.**
-   Считать её от остатка лимита нечем и не нужно, но потолок у неё есть:
-   `max_parallel_blocks` из профиля (по умолчанию 2). 14.10.2026 волна из шести
-   блоков на Маке с 16 ГБ съела всю память и 20 ГБ свопа: каждый блок гонял
-   полный набор проверок (tsc по пакетам, eslint с типами, vitest-воркеры),
-   headless Chrome и фоновое ревью безопасности на каждый коммит — машина
-   встала и ушла в перезагрузку, стройка потеряла волну. Сторож
-   (`hooks/guard-wave-width.py`) не пустит блок, если живых копий репозитория
-   (кроме основной) больше предела или свободной памяти меньше 25%. Копия
-   сданного блока занимает место, пока ты её не убрал, — принимай и убирай
-   сразу. **Продолжение блока сообщением (`SendMessage`) сторож не видит:**
-   будишь после обрыва не больше `max_parallel_blocks` разом, остальных — по
-   мере сдачи. Тяжёлые проверки проекта гоняются по одной на машину (замок в
-   команде проверок) и с ограничением воркеров — заложи это в техплан нового
-   проекта. Волну, все задачи которой помечены блоком `chores`, сторож тоже не
-   пропустит — оснастка не бывает содержанием работы. Короткие роли (`norma`,
-   `optio`, `exploratio`) волной не считаются: сверка экрана и мелкая задача
-   внутри блока — не блок.
+   **Machine capacity bounds wave width mechanically**, using
+   `max_parallel_blocks` (default 2), not remaining allowance.
+   On 14.10.2026 six blocks on a 16 GB Mac consumed all memory and 20 GB swap
+   through full checks, typed lint, test workers, headless Chrome, and background
+   reviews; reboot lost the wave. `hooks/guard-wave-width.py` refuses when
+   non-main live copies exceed the limit or free memory is below 25%.
+   Accepted worktrees occupy capacity until removed; accept/clean promptly.
+   **Message-based continuation (`SendMessage`) bypasses the guard's visibility**:
+   resume at most `max_parallel_blocks` simultaneously, then more as others finish.
+   Serialize heavy project checks per machine with a check-command lock and bound
+   workers in new technical plans. All-`chores` waves are refused; short
+   `norma`, `optio`, `exploratio` roles are not block waves.
 
-   **Сплошной `git add` во время стройки запрещён механизмом**
-   (`hooks/guard-commit-scope.py`), а не только правилом ниже: `git add -A`,
-   `git add .`, `git commit -a` не пройдут. Перед коммитом страж покажет
-   фактический состав индекса — сверь его со списком файлов задачи.
+   **Blanket staging is mechanically forbidden** by
+   `hooks/guard-commit-scope.py`: `git add -A`, `git add .`, `git commit -a`.
+   Compare the guard's actual staged-file list with task ownership before committing.
 
-   **`--check` сказал «НЕ зарегистрирован»** — скажи владельцу одной строкой в
-   терминал: сторож не поставлен (нужен `install.sh` системы) или сессия открыта
-   раньше регистрации (хуки харнесс снимает снимком на старте, нужен перезапуск
-   Claude Code), поэтому стройка будет останавливаться после каждого хода и его
-   придётся подталкивать. **Стройку это не отменяет** — работай дальше, просто
-   владелец теперь знает цену.
-
-5. **Скажи, какой моделью идёшь.** Диспетчер — это ты сам, и свою модель ты
-   поменять не можешь: её задаёт владелец через `/model` или `claude --model`.
-   Возьми имя своей модели из системного промпта, сравни с
-   `session_model_recommended` и, если не совпало, скажи одной строкой в терминал:
-   «стройку веду на <модель>, рекомендуется <рекомендация> — переключить можно
-   `/model`, но перезапуск сотрёт контекст, поэтому решай сам». **И продолжай
-   работу**: это подсказка, а не гейт, останавливать стройку из-за модели нельзя.
-5а. **Проверь порог компакта — фактически, а не по памяти.** Стоимость сессии
-   растёт квадратично (расход ≈ длина контекста × число ходов), а стройка живёт
-   сутками: на одной из строек диспетчер дошёл до 669 тысяч токенов за 490 ходов
-   ни разу не скомпактившись. Посмотри, что стоит у владельца:
+   If `--check` reports `НЕ зарегистрирован`, warn once in the terminal:
+   install with system `install.sh`, or restart Claude Code if the session
+   predates hook registration (hooks are snapshotted on startup). Work may stop
+   after each turn and need prompting. **Keep building**; the notice is not a gate.
+5. **State the model.** The owner selects your dispatcher model via `/model`
+   or `claude --model`; you cannot switch it. Compare system-prompt identity
+   to `session_model_recommended`; if different, name <модель>,
+   <рекомендация>, and `/model`, noting restart loses context.
+   **Continue**: model advice is never a build gate.
+5a. **Check the compaction threshold in fact, not from memory.** Session cost
+   scales with context length × turns; one dispatcher reached 669 thousand
+   tokens over 490 turns without compaction. Inspect:
 
    ```bash
    echo "${CLAUDE_CODE_AUTO_COMPACT_WINDOW:-—}"; \
      python3 -c "import json,pathlib;print(json.loads((pathlib.Path.home()/'.claude'/'settings.json').read_text()).get('autoCompactWindow','—'))"
    ```
 
-   Значение заметно выше `autocompact_window` из настроек (или не задано вовсе) —
-   скажи владельцу одной строкой: «порог компакта <что стоит>, рекомендуется
-   <сколько>, поставить — `/autocompact 400k`». **И продолжай работу**: это
-   подсказка, а не гейт. Пока порог не задан, сторож непрерывности про компакт
-   молчит — выдумывать дефолт харнесса он не имеет права, тот зависит от модели.
-6. **Предупреди владельца, что стройка идёт на этой машине** (в терминал и, если
-   канал доступен, сообщением): пока она работает, машину нельзя выключать, а
-   сессию — закрывать. Это первое, что он должен узнать, а не то, что он
-   обнаружит по остановившейся стройке.
+   If missing or markedly above `autocompact_window`, give one line with
+   <что стоит>, recommendation <сколько>, and `/autocompact 400k`.
+   Continue; it is advice, not a gate. Without a configured threshold the guard
+   stays silent rather than inventing a model-dependent harness default.
+6. **Warn that building runs on this machine**, in terminal and available
+   channel: do not shut it down or close the session during work.
 
-**Принципы проекта знают парадигму — иначе внеси её прямо сейчас, это минута.**
-Открой `docs/furca/constitution.md`: есть ли в нём раздел «Ради чего идёт работа»
-(пять пунктов из начала этого скилла, с продуктовым мерилом волны и с тем, что
-тесты идут туда, где ошибка дорогая). Нет — добавь его сам и запиши строкой в
-журнал; это **не** служебная задача на согласование, а мелочь по дороге. Проекты,
-начатые до 17.09.2026, несут в принципах прежний тестовый стандарт («TDD на всю
-новую функциональность, 80% покрытия»), и блок-агент читает именно их, а не этот
-скилл. Правила системы применяются сами — **артефакты проекта нет**, и на живых
-проектах это уже стоило волны, построившей оснастку вместо продукта.
+**Ensure the constitution contains the purpose.** Check
+`docs/furca/constitution.md` for the five opening principles: product progress,
+end-to-end waves, and tests where errors cost. If absent, add them and log it as
+a small incidental fix, not a separately approved chore. Pre-17.09.2026 projects
+may still instruct universal TDD and 80% coverage; agents read those artifacts,
+which do not update themselves when system policy changes.
 
-**Прежний стандарт при этом заменяется, а не остаётся рядом.** Открой в тех же
-принципах раздел про тесты («Тестовый стандарт», «Стандарт тестирования» — имя у
-проектов разное) и перепиши его: ядро названо путями модулей, где ошибка молчит;
-всё остальное проверяется живым запуском; порог покрытия относительный и
-считается по ядру; число тестов мерилом прогресса не является. Замер 25.09.2026:
-из семи проектов двое держали оба правила сразу, потому что сверка добавляла
-новый раздел и не трогала старый, — а блок-агент следует тому, на который
-наткнулся первым (#137).
+**Replace the obsolete testing standard rather than adding a competing one.**
+Name silent-failure core modules by path; exercise wiring live; measure relative
+core coverage; never use test counts as progress. Two of seven projects retained
+both policies on 25.09.2026 and agents followed whichever appeared first (#137).
 
-**Требование, которого проект не мог знать, не останавливает работу.** Система
-меняется, и её правила приходят к проектам, начатым раньше. Общее правило: **нет
-артефакта вовсе — заведи `chores` и запиши в журнал, что проверка не делалась;
-артефакт есть, но красный — стоп.**
+**New requirements unknown to older projects do not halt all work.** Missing
+artifact → create `chores` and log that the check was not performed.
+Existing but failing artifact → stop the affected work.
 
-**У этого правила есть ограничитель, и без него оно — насос задач в одну
-сторону.** Замерено 17.09.2026: одно обновление правил системы породило в графе
-проекта пять служебных задач и ноль продуктовых, а обратного хода у насоса нет —
-автоматического снятия порождённых задач нет; явная отмена решения теперь
-проверяется на устаревшие ссылки по контракту ниже.
-Поэтому:
+Bound this rule so system updates do not generate endless administration:
+- Never prioritize update-generated chores over product work; pair them with
+  a wave containing at least one product task.
+- More than three generated chores in one update → ask the owner whether to
+  take them now, stating quantity and product delay.
+- A run composed entirely of such work is a failed run (step 2).
+A missing artifact is newer policy; a red artifact is an introduced defect.
+Do not silently erase a gate, but do not halt a running product build for a
+tooling update merely to avoid one explicitly unverified handoff.
 
-- служебные задачи, рождённые обновлением системы, **не берутся вперёд
-  продуктовых** — они ждут волны, в которой есть хотя бы одна продуктовая задача,
-  и едут вместе с ней;
-- если одно обновление рождает больше трёх таких задач, это не заход по их
-  выполнению, а **строка владельцу**: правил приехало столько-то, продукт из-за
-  них подождёт столько-то, брать ли их сейчас;
-- заход, целиком состоящий из таких задач, попадает под правило о сбойном заходе
-  (шаг 2, «заход без развёрнутой волны»). Разница существенная: отсутствие означает, что
-требование новее проекта, а красный артефакт означает дефект, который кто-то внёс.
-Останавливать идущую стройку из-за обновления инструмента дороже, чем одна
-непроверенная сдача, — но молчать об этом нельзя, иначе гейт тихо исчезает и никто
-не замечает.
+## Step 1 — reconstruct state
 
-## Шаг 1 — восстановление картины
+Run on **every** invocation, including the first.
 
-Выполняется при **каждом** запуске, включая самый первый.
+1. Read canonical paths yourself: root `tasks.md`, `progress.md`;
+   `docs/furca/questions.md`, `docs/furca/decisions.md`, `docs/furca/spec.md`,
+   `docs/furca/plan.md`, `docs/furca/constitution.md`, and all
+   `docs/furca/blocks/` files.
+   A live project accumulated a second log under docs/furca while the canonical
+   root log lagged three days; state reconstruction would not detect the error.
+   If a state file is misplaced, identify the live version, reconcile, and log
+   it rather than silently reading both.
+   **You read the graph, log, and block files**, because launch decisions require
+   the source, not another model's summary. Use `lector`
+   (`subagent_type: lector`, model defined by the role, haiku) for surrounding
+   tree checks, references across files, and long-log extraction; it returns
+   paths/lines without filling your persistent context.
 
-1. Прочитай файлы состояния **по каноническим путям**: `tasks.md` и `progress.md`
-   — в корне проекта; `docs/furca/questions.md`, `docs/furca/decisions.md`,
-   `docs/furca/spec.md`, `docs/furca/plan.md`, `docs/furca/constitution.md` и все
-   файлы `docs/furca/blocks/`.
-   Пути названы полностью не для порядка: на живом прогоне рядом с корневым
-   `progress.md` завёлся второй, в `docs/furca/`, живой журнал
-   уехал в него, а корневой — тот самый, который открывают по имени, — отстал на
-   три дня. Сессия, восстанавливающая картину, приняла бы недельной давности
-   состояние за текущее и не смогла бы это заметить: перечитывать код ради
-   проверки ей запрещено этим же скиллом. Увидел файл состояния не по своему пути
-   — не читай оба молча: разберись, какой живой, слей и скажи об этом в журнале.
-   Сами файлы состояния — граф задач, `progress.md`, файлы блоков — читаешь
-   **ты**: по ним решаешь, что запускать, и пересказ чужой модели тут не годится.
-   `lector` (`subagent_type: lector`, модель в роли, haiku) — для чтения вокруг
-   них: сверить дерево с записанным состоянием, найти по десяткам файлов, где
-   что-то упомянуто, вытащить из длинного лога упавшую строку. Он вернёт текст с
-   путями и строками, а само чтение не осядет в твоём контексте до конца стройки.
-   **Считай задачами только строки таблицы** вида `| Tnnn | ... |` (для вопросов —
-   `| Qnnn |`, для решений — `| D-<32 hex> |` или прежний `| Dnnn |`). Строку-разделитель и подсказки внутри
-   `<!-- ... -->` игнорируй: в шапке каждого файла состояния перечислены
-   допустимые статусы, и поиск по слову `in_progress` находит эту подсказку, а не
-   задачу. На пустом проекте так легко «найти» работу, которой нет.
+   Count only table rows `| Tnnn | ... |`, `| Qnnn |`,
+   `| D-<32 hex> |` / legacy `| Dnnn |`. Ignore separators and
+   `<!-- ... -->` instructions; searching status words alone finds template
+   guidance and can invent work in an empty project.
 
-   **Новое решение получает ID без счётчика:** выполни
-   `python3 <forge_home>/templates/state/new-decision-id.py` (или копию проекта
-   `scripts/new-decision-id.py`) и используй вывод `D-` + UUID4 (32 строчных hex).
-   Генерируй заново для каждого решения; ID не зависит от ветки или её имени.
-   Существующие D001 и ссылки сохраняй. Для T/Q перечитывай файл перед выдачей
-   номера; это правило не меняет их формат. После слияния выполни
-   `bash <forge_home>/test/state-format.test.sh <путь к проекту>` и проверку проекта
-   `bash scripts/check-state-ids.sh`. Повтор ID в таблице или заголовке — ошибка,
-   даже если Git слил тексты без конфликта. Разным решениям под одним ID выдай
-   разные ID, затем обнови относящиеся к ним ссылки по смыслу исходных веток;
-   глобальная замена неоднозначного номера небезопасна.
-   **Отмена решения — один рабочий шаг.** Добавь новую строку решения с новым ID,
-   датой, причиной, who и точным маркером `[cancels:D001]` (также принимает D-UUID4).
-   Исходную запись не меняй. До диспетчеризации/приёмки просмотри все строки задач,
-   ссылающиеся на снятый ID, и для каждой убери/обнови активную ссылку или замени
-   конкретное историческое упоминание на `[historical:D001:содержательная причина]`.
-   Причина должна объяснять, почему ссылка больше не ограничивает выполнение;
-   проверь это по смыслу задачи. Не проставляй исключения автоматически. Статусы
-   done/cancelled сами по себе ссылку исторической не делают. Прогони
-   `bash <forge_home>/test/state-format.test.sh <путь к проекту>`; при отказе
-   исправь затронутые строки, не запускай работу по промежуточному состоянию.
-   Отмена и обработка ссылок входят в один commit; при невозможности обработки
-   не публикуй частичный шаг. Отмена отмены не восстанавливает старое решение:
-   для нового требования запиши новое содержательное решение с новым ID.
-2. **Задачи в статусе `in_progress`, за которыми нет живого агента, верни в
-   `todo`.** После падения сессии агентов не существует, а статус остался: без
-   этого шага такая задача не будет взята никогда и стройка тихо встанет. Каждый
-   возврат — записью в журнал, чтобы было видно, что произошло.
-   Различай точно: **в момент запуска команды живых агентов нет по определению**
-   — сессия только началась, поэтому все `in_progress` возвращаются в `todo`. Если
-   же ты перечитываешь состояние позже, уже внутри работающей сессии, задачи
-   собственных живых агентов не трогай — иначе сбросишь работу, которая идёт
-   прямо сейчас.
-3. **Проверь пригодность пакета к стройке:**
-   `bash <forge_home>/test/package.test.sh <путь к проекту>`. Чинится это в
-   документах, а не в коде, поэтому чинит диспетчер (`chores`), а не блок-агент.
-   Пакет проверен на гейте, но между гейтом и стройкой документы правят — сверка
-   на старте стоит секунды.
-   **Красное не останавливает стройку целиком.** Заведи `chores` на починку, запиши
-   расхождение в журнал и **не раздавай тот блок, которого оно касается**: по
-   пустому контракту или по истории без блока агент будет строить по догадке.
-   Остальные блоки идут своим ходом — расхождение в описании соседнего блока их не
-   трогает.
-4. Проверь целостность графа перед тем, как что-то запускать:
-   `bash <forge_home>/test/state-format.test.sh <путь к проекту>`. Красный
-   результат — стоп: висячая зависимость означает, что какая-то задача не
-   дождётся своей очереди никогда. Починить и записать в журнал.
-5. **Нет в `progress.md` маркера формата — допиши его прямо сейчас**, до первого
-   запуска блока:
+   **Generate decision IDs without counters:**
+   `python3 <forge_home>/templates/state/new-decision-id.py`, or the project's
+   `scripts/new-decision-id.py`, produces `D-` + UUID4 (32 lowercase hex).
+   Generate once per decision, independent of branch/name. Preserve D001 and
+   old references. Reread T/Q files before assigning numbers; their formats do
+   not change. After merges run
+   `bash <forge_home>/test/state-format.test.sh <путь к проекту>` and
+   `bash scripts/check-state-ids.sh`. Duplicate table/heading IDs are errors
+   even without git conflicts. Assign distinct IDs and repair references by
+   each branch's intended meaning; globally replacing an ambiguous ID is unsafe.
+
+   **Cancellation is one atomic work step.** Append a new decision with new ID,
+   date, reason, who, and exact `[cancels:D001]` (also accepts D-UUID4).
+   Do not edit the original. Before dispatch/acceptance, inspect every task row
+   referencing the cancelled ID; remove/update active links or mark a specific
+   historical occurrence `[historical:D001:содержательная причина]`.
+   Explain why it no longer constrains execution; review task meaning rather
+   than auto-exempting. done/cancelled status alone does not make a link historical.
+   Run `bash <forge_home>/test/state-format.test.sh <путь к проекту>`; fix
+   affected rows before work. Cancellation and reference repair share one commit;
+   do not publish an incomplete step. Cancelling a cancellation does not revive
+   the old requirement; create a new substantive decision with a new ID.
+2. **Return orphaned `in_progress` tasks to `todo`**, logging every return.
+   At a fresh command start there are no agents from the lost session; stale
+   in_progress work otherwise never gets selected. During later rereads in your
+   current live session, do not reset tasks owned by your active agents.
+3. **Check buildability:** `bash <forge_home>/test/package.test.sh <путь к проекту>`.
+   Document repairs belong to dispatcher `chores`, not block agents. Documents
+   may have changed since approval. A failure does not stop unrelated blocks:
+   log it, create repair work, and **do not assign the affected block** with
+   empty/invalid contracts. Other blocks can continue.
+4. Before launches run `bash <forge_home>/test/state-format.test.sh <путь к проекту>`.
+   Red graph integrity means stop, repair, log; dangling dependencies can wait forever.
+5. **If missing, append the compatibility format marker before launching:**
 
    ```
    <дата> <время> [dispatcher] Формат журнала: с этой строки каждый запуск агента записывается с ролью и моделью
    ```
 
-   С этой строки проверка целостности требует запись о запуске для каждого блока,
-   а до неё — не требует. Так правило не бьёт по журналам, которые велись до его
-   появления: красная проверка по контракту означает «стоп», и валить работающую
-   стройку из-за истории, которую задним числом не переписать, нельзя.
-6. **Есть эталон — сверься с картой соответствия.** Файл
-   `docs/furca/design/map.md` («модуль эталона → блок → задачи») существует —
-   проверь, что модулей без блока в нём не осталось: такой модуль стройка не
-   увидит вовсе, потому что раздаёт работу по плану. Остались — это задача тебе
-   (`chores`) до раздачи блоков, а не «потом заметим».
-7. **Брать нечего — назови, почему именно.** «Все задачи `done`», «оставшиеся
-   ждут ответа владельца» и «граф отстал от того, что происходит» выглядят
-   одинаково: диспетчеру нечего раздать. Прежде чем сообщить, что работа
-   закончена, сверься с трекером, если он у проекта есть (`python3 <forge_home>/templates/state/tracker.py <путь к проекту> list --state open`):
-   открытых задач в трекере кратно больше, чем незакрытых в графе, — граф
-   отстал, и это дефект состояния, а не готовый продукт. Скажи об этом прямо и
-   почини граф, а не отчитывайся об успехе. Измерено: на живом проекте работа
-   постепенно переехала в трекер, граф показывал 171 `done` при 74 открытых
-   задачах в трекере, и стройка простояла полтора месяца — при этом сводка
-   выглядела как успешно законченный проект.
-8. Посмотри незакрытые вопросы: `open`-вопросы блокируют **только** свои задачи
-   (колонка «блокирует»), не всю стройку.
-9. **Не дай машине заснуть, пока идут фоновые агенты.** Стройка держится на
-   агентах, которые работают, пока владелец занят другим, — и ровно тогда машина
-   уходит в сон по простою, а агенты умирают с `Your computer went to sleep
-   mid-response`. Возьми защиту **на всю фазу, а не на каждого агента**: обёртка
-   вокруг отдельного запуска снимает её, как только этот запуск закончился, и
-   остальные агенты остаются без прикрытия. На macOS — `caffeinate -i -s -w <pid
-   сессии>` фоном (`-i` — сон по простою, `-s` — сон системы, действует только от
-   сети; `-d` и `-u` не нужны, они держат экран), на Windows — `powercfg` или
-   `SetThreadExecutionState`. Сними защиту на выходе из стройки и ограничь её по
-   времени, чтобы забытый процесс не держал машину бодрствующей неделю.
-   **Скажи владельцу одной строкой**, что защита включена и до какого времени —
-   и что она **не** покрывает: закрытую крышку (сон по крышке не отменяется
-   ничем) и работу от батареи. Проверить, что защита действительно держится, —
-   `pmset -g assertions`: там обязан быть `PreventUserIdleSystemSleep` от твоего
-   процесса.
-10. Запиши в журнал строку `[dispatcher]` о том, с какой картиной начали: сколько
-   задач в каком статусе, какие блоки готовы к запуску.
+   From that point, integrity requires a launch record per block, not before.
+   Do not make pre-policy history retrospectively fail and halt existing builds.
+6. **Reconcile design mappings.** If `docs/furca/design/map.md` exists, every
+   reference module needs a block/tasks mapping. Missing mappings become your
+   `chores` before dispatch, never invisible future work.
+7. **If nothing is actionable, state the actual reason.** All done, awaiting
+   answers, and an outdated graph look identical to dispatch. Before claiming
+   completion, compare the tracker:
+   `python3 <forge_home>/templates/state/tracker.py <путь к проекту> list --state open`.
+   Far more open tracker issues than graph tasks means stale state, not a
+   finished product; say so and repair. A measured graph showed 171 done against
+   74 open tracker issues and sat idle for a month and a half.
+8. Open questions block **only** tasks in their blocked column, not the whole build.
+9. **Prevent sleep throughout background work**, not per agent. Otherwise one
+   wrapper releases protection while others still run and fail with
+   `Your computer went to sleep mid-response`. On macOS use background
+   `caffeinate -i -s -w <pid сессии>`: idle/system sleep, with system protection
+   only on mains. No `-d`/`-u` display assertions. Windows:
+   `powercfg`/`SetThreadExecutionState`. Bound duration and remove on exit.
+   Tell the owner protection and expiry in one line; lid closure/battery are
+   not covered. Verify `pmset -g assertions` includes your process's
+   `PreventUserIdleSystemSleep`.
+10. Log a `[dispatcher]` entry with starting task counts/statuses and ready blocks.
 
-## Шаг 2 — что запускать
+## Step 2 — select work
 
-**Задачи с блоком `chores` — не блок и агенту не отдаются.** Это служебные дела:
-добрать исследование, выяснить доступ, применить ответ владельца. Их делает сам
-диспетчер (или они ждут ответа со статусом `blocked:Qnnn`), рабочая копия под них
-не создаётся. Заводить под них блок-агента — верный способ получить агента, который
-не понимает, что ему строить.
+**`chores` tasks are not product blocks and do not go to block agents.** The
+dispatcher collects research, access, and owner-answer updates directly, or waits
+with `blocked:Qnnn`. No dedicated block worktree.
 
-**Перед первой раздачей блоков проверь, что в основной копии есть чем прогнать
-тесты** — и проверь это запуском, а не наличием файла. Прогони тестовую команду
-проекта: зелено или «тестов пока нет, но раннер отработал» — можно раздавать.
-**Засеки, сколько он идёт**, и запиши в журнал: это число уходит в бриф каждому
-блок-агенту. Прогон дольше пары минут делает полный запуск дорогой операцией, а
-агент, который не знает его цены, гоняет весь набор после каждой правки и
-замолкает дольше, чем ему позволено.
-Команды нет, зависимости не объявлены, раннер падает на старте — это **задача
-`chores` тебе**, а не блок-агентам, и делается она до параллельных запусков.
+**Before first dispatch, actually run the main checkout's declared checks**,
+rather than checking for a file. A successful runner with no tests yet is enough.
+Measure elapsed time and log it for every brief: a multi-minute full run is
+expensive, and an uninformed agent repeats it after every edit.
+Missing command/dependencies or a runner startup failure is your `chores` task,
+resolved before parallel launches. Otherwise agents independently create shared
+dependency/runner files and collide on merge. A trial on 08.08.2026 spent
+uncontracted work on `.venv`, runner installation/configuration.
 
-Почему нельзя оставить агентам: каждый поднимет окружение в своей копии, а файл
-зависимостей и конфигурация раннера — **общие** файлы, которые в этом случае
-создадут двое одновременно. Это ровно тот конфликт, ради которого блоки разведены
-по копиям, только он придёт при слиянии. Вдобавок приёмка требует прогнать все
-тесты проекта именно в основной копии — если там нечем, упрётся уже первый блок.
-Проверено пробой 08.08.2026: на свежем репозитории блок-агент потратил часть
-работы на `.venv`, установку раннера и его конфигурацию — ничего этого не было в
-его контракте, и при втором параллельном блоке они бы столкнулись.
+**Give every parallel block an isolated stand**, including all of:
+- A **port range**, not one port: app, database, demo, sometimes healthcheck.
+  Otherwise an agent innocently takes a neighbor's assigned port.
+- A **compose project name** `<проект>-<блок>`: shared defaults from
+  `docker-compose.yml` let another `up` take containers/ports and `down -v`
+  destroy shared data.
+- A **private scratch directory** `<каталог-черновик сессии>/<блок>/`, created
+  by you and named in the brief. Shared `check.log` was truncated by two
+  blocks on 16.09.2026, with duplicate `EXIT=` and ten minutes of reading the
+  wrong progress; another wave overwrote a neighbor's `porcha.py`.
+- A **stand host** from `stand_host`, and remote checkout
+  `<stand_root>/<проект>-<блок>`; without stand_root, use the SSH user's home
+  `<проект>-<блок>`. An unspecified host silently implies local, violating
+  machines that prohibit stands. On 29.09.2026 three blocks consumed 15.4 GB of
+  16 GB swap locally; another session noticed (#161).
 
-**Каждому параллельному блоку выдай изолированный стенд** — и то и другое сразу,
-одного порта недостаточно:
-
-- **диапазон портов**, а не один порт: у стенда их несколько (приложение, база,
-  демо, иногда healthcheck). Агент, получивший один порт «под приложение», честно
-  займёт соседний свободный под демо — и выбьет блок, чей бриф написан раньше;
-- **имя compose-проекта** `<проект>-<блок>`: имя из `docker-compose.yml` одно на
-  все копии репозитория, поэтому без своего имени второй `up` перехватывает
-  контейнеры первого и переопределяет его порты, а любой `down -v` уносит общий
-  том. Файлы разведены по копиям, а контейнеры и данные — нет, пока имя общее.
-
-- **свой каталог-черновик** `<каталог-черновик сессии>/<блок>/`: он один на всю
-  сессию, а бриф прямо велит уводить длинный вывод в файл — и очевидное имя файла
-  у всех блоков одно. На волне 16.09.2026 два блока писали прогон в один
-  `check.log`: второй `>` усёк файл первого, строка `EXIT=` появилась дважды и
-  стала неотличимой, а один из блоков десять минут читал чужой прогресс как свой.
-  Раньше тем же способом блок потерял собственную оснастку — сосед перезаписал его
-  `porcha.py`, и выглядело это как «файл исчез сам». Каталог создай сам и назови в
-  брифе: правило про имена файлов держится на дисциплине агента, каталог — нет.
-
-- **площадку стенда** — `stand_host` из настроек, а при заданном хосте ещё и
-  **каталог копии на ней**: `<stand_root>/<проект>-<блок>`, без `stand_root` —
-  `<проект>-<блок>` в домашнем каталоге ssh-пользователя. Бриф без площадки
-  молча означает «поднимай здесь», а на машине, где стенды запрещены, это
-  прямой путь в отказ сторожа машины. Куплено 29.09.2026: волна из трёх блоков
-  подняла стенды на рабочей машине владельца, своп дошёл до 15,4 ГБ из 16, а
-  заметила это соседняя сессия, а не стройка (#161).
-
-**Площадка стендов задана — оснащение копии идёт там.** Стенд поднимается на
-`stand_host` командами через `ssh <stand_host> …`, код едет туда через git (ветка
-блока пушится после каждой задачи, на площадке — клон в каталог копии и
-`git pull --ff-only`). Секретные файлы передаются только существующим явно
-разрешённым adapter из канона проекта. Нет adapter — `blocked secret-transfer:
-adapter gap`, зависимое оснащение остановлено; переименование, pipe, другой
-transport и ослабление guard запрещены. На машину стройки пробрасываются только
-порты с явными bind/destination `127.0.0.1:<порт>:127.0.0.1:<порт>`.
-Открытие и закрытие — по паре команд из `templates/block-agent-brief.md`: один
-относительный `./t.sock` после `cd` в один приватный scratch блока. Заполни
-`scratch directory shell argument` и `stand host shell argument` полноценными
-POSIX shell arguments через `shlex.quote`, `forward port` — проверенным целым из
-диапазона. Не разворачивай socket в absolute path, не занимай существующий entry,
-не удаляй чужие sockets и не меняй SSH host-key/auth verification или global config.
-Диапазон портов выдавай свободным **на обеих машинах**: на площадке живут чужие
-стенды, а проброс займёт те же номера здесь. После первой задачи блока проверь,
-что стенд поднят там, а не здесь, — два дешёвых ответа:
+**A configured stand host means setup happens there.** Use
+`ssh <stand_host> …`; push the block branch after every task, clone remotely,
+then `git pull --ff-only`. Secret files use only an existing explicitly
+authorized project-canon adapter. Without one, report
+`blocked secret-transfer: adapter gap` and stop dependent setup. No renaming,
+pipes, alternate transport, or weakened guards.
+Forward only explicit IPv4 loopback bind/destination
+`127.0.0.1:<порт>:127.0.0.1:<порт>`. Use the brief's paired open/close commands:
+one relative `./t.sock` after `cd` into the same private block scratch.
+Fill `scratch directory shell argument` and `stand host shell argument` via
+`shlex.quote` as complete POSIX arguments; validate `forward port` as an
+integer in the assigned range. No absolute socket expansion, existing-entry
+reuse, foreign socket removal, SSH host-key/auth weakening, or global config edits.
+Reserve the range on **both machines**. After the first task verify remote, not local:
 
 ```bash
-ssh <stand_host> "docker compose ls -a --filter name=<проект>-<блок>"   # есть строка
-docker compose ls -a --filter name=<проект>-<блок>                       # только заголовок
+ssh <stand_host> "docker compose ls -a --filter name=<проект>-<блок>"   # a row exists
+docker compose ls -a --filter name=<проект>-<блок>                       # header only
 ```
 
-Локальный стенд при заданной площадке — дефект оснащения, а не мелочь: погаси
-его (`docker compose -p <проект>-<блок> down -v`) и скажи блоку, где его стенд.
+A local stand despite a remote host is a setup defect: stop the task-owned stand
+(`docker compose -p <проект>-<блок> down -v`) and correct the brief.
 
-Выданные диапазоны и имена запиши в журнал: иначе следующая волна выдаст те же.
-**Свой стенд приёмки поднимай тоже под своим именем** (`<проект>-accept`), на той
-же площадке стендов, и убирай только его. Площадка задана — код для него едет
-туда служебной веткой (`git push origin HEAD:refs/heads/furca-accept`), а не
-пушем основной ветки: пуш в ветку, из которой собирается прод, — это уже
-раскатка. На живом прогоне уборка диспетчера снесла базу работающему блоку
-посреди смоука — пострадал не тот, кто ошибся, и для блока это выглядело как
-«данные исчезли сами».
+Log ranges/names so later waves do not reuse them. **Acceptance gets its own**
+`<проект>-accept` stand on the same host; remove only it. Transfer acceptance
+code with `git push origin HEAD:refs/heads/furca-accept`, not a production-triggering
+main push, which is deployment. Dispatcher cleanup once deleted an active
+block's database mid-smoke; do not repeat that cross-stand failure.
 
-**Осиротевшие стенды погаси на старте.** Сверь живые compose-проекты с
-существующими копиями (`docker compose ls` против `git worktree list`) и погаси те,
-чьей папки уже нет. Задан `stand_host` — сверяй **там**
-(`ssh <stand_host> "docker compose ls -a"`), а здесь проверь, что стендов проекта
-нет вовсе; там же найди каталоги копий `<проект>-<блок>` без живой копии здесь —
-их погашенный стенд уже никому не нужен, и каталог убирается следом. Тем же
-заходом поищи процессы, переживших свою копию, — docker-часть уборки может отработать, а node-часть нет:
+**Clean project-owned orphan stands on startup.** Compare `docker compose ls`
+with `git worktree list`; stop those whose folders are gone. With stand_host,
+inspect there (`ssh <stand_host> "docker compose ls -a"`), ensure none remain
+locally, and remove abandoned remote `<проект>-<блок>` checkouts after their
+stands are stopped. Also look for non-Docker orphan processes:
 
 ```bash
 lsof -a -d cwd -Fpn 2>/dev/null \
   | awk '/^p/{pid=substr($0,2)} /^n/{print pid"\t"substr($0,2)}' \
   | grep -F "<имя репозитория>-" \
-  | while IFS=$'\t' read -r pid path; do [ -d "$path" ] || echo "сирота: $pid $path"; done
+  | while IFS=$'\t' read -r pid path; do [ -d "$path" ] || echo "orphan: $pid $path"; done
 ```
 
-Путь удалённого каталога `lsof` продолжает показывать — на этом сирота и
-ловится. Прошлый прогон мог упасть или закрыться вместе с окном — тогда
-его стенд остался работать, и заметить это можно только этой проверкой. Гаси
-**только** стенды с именем этого проекта: на машине идут чужие работы, и чужой
-стек не твой, даже если выглядит забытым.
+Deleted cwd paths remain visible to lsof. Clean **only this project's** stands;
+other projects remain foreign even when apparently abandoned.
 
-**Схему данных в одной волне меняет только один блок.** Не запускай параллельно
-два блока, которые оба пишут миграции: разведение номеров защищает лишь от
-столкновения имён файлов, а не от расхождения графа. Обе цепочки вырастут от общего
-родителя, и после слияния второй ветки история схемы получит два листа — она не
-накатится вовсе, тесты дадут сплошные ошибки, и это будет выглядеть как «блок
-сломал проект». Кому схема нужна, а не принадлежит, — тот зависит от задачи
-владельца схемы в графе. Уже разошлось — лечится пустой миграцией слияния, и
-причину надо записать в самом файле, чтобы следующий читатель не гадал, откуда
-взялся пустой файл.
+**Only one block per wave owns schema migrations.** Distinct filenames do not
+prevent two chains from sharing a parent and creating two schema heads that
+cannot apply after merge. Consumers depend on the schema-owner task in the graph.
+If already diverged, use an empty merge migration and explain why in the file.
 
-Блок готов к запуску, если **все** задачи, от которых зависят его задачи, в
-статусе `done`. Готовых блоков может быть несколько — запускай их параллельно, а
-не по одному: простой моделей и есть главная цена этой системы.
+A block is ready only when **all** dependencies of its tasks are `done`.
+Launch multiple ready blocks in parallel within capacity; model idleness is costly.
 
-**Заход, за который не развернулась ни одна волна, — это сбой, а не осторожность.**
-Замерено 17.09.2026 на двух живых стройках: в одной волна не разворачивалась два
-захода подряд — ни одного блок-агента, `in_progress` ноль, — и оба раза решение
-записано в журнал как обоснованное. Формально оно таким и было: остаток окна, цена
-модели. Наружу цена вышла только когда владелец спросил, где работа. Причина не в
-слабости диспетчера, а в перекосе этого текста: за сдачу без проверки он бьёт
-двадцатью девятью формулировками («блок не принят», «возврат», «не считается»), за
-непостроенное — ни одной. Осторожный выбирает то, что не наказуемо, и это
-равновесие даёт конвейер оснастки вместо конвейера продукта.
+**No launched wave means a failed run, not caution.** On 17.09.2026 two live
+builds repeatedly justified no launches by window/model costs. Policy penalized
+unverified delivery but not absent product work, incentivizing tooling instead.
 
-Поэтому симметрично:
+- Log and report a separate no-product-progress failure with its reason even if
+  legitimate (window, red main, open question).
+- **Two consecutive such runs stop autonomous continuation.** Ask the owner what
+  to build and where to spend remaining capacity; a third no-wave run is not continuation.
+- An all-tooling/format/log/gate `chores` run counts as failure regardless of
+  closed-task count. At least one product task avoids that count.
 
-- Заход, закрытый без единой развёрнутой волны, **называется сбоем захода** —
-  отдельной строкой «продукт не сдвинулся» в журнале и в отчёте владельцу, с
-  причиной. Причина бывает законной (остаток окна, красный `main`, открытый
-  вопрос) — законность не отменяет записи, она в неё и пишется.
-- **Два таких захода подряд в одном проекте — остановка.** Дальше не решает
-  диспетчер: владельцу выносится вопрос, что строить и на что тратить остаток.
-  Третий заход подряд без волны система не считает продолжением стройки.
-- **Оснастка не бывает содержанием захода.** Если всё, что закрыто за заход, —
-  это `chores` про проверки, форматы отчётов, журналы и гейты, то заход тоже
-  сбойный, сколько бы задач в нём ни закрылось. Продуктовая задача, взятая хотя бы
-  одна, снимает этот счёт.
+**Every block owns its worktree**:
+`git worktree add <корень копий>/<имя репозитория>-<блок>` on `feat/<блок>`.
+Shared directories collide through index, uncommitted changes, and common files.
+Use profile `worktrees_root`; absent means sibling `../`, stated in the log.
+Sibling copies can enter project traversal/`git clean -xdf`; honor owner policy.
+Broken bridge symlinks show incompatible conventions; one persisted for a month.
 
-Каждый блок работает **в своей копии репозитория**: добавь рабочую копию
-(`git worktree add <корень копий>/<имя репозитория>-<блок>` на ветке
-`feat/<блок>`). Две параллельные работы в одном каталоге неизбежно затопчут друг
-друга — общий индекс git, чужие незакоммиченные правки, конфликты в общих файлах.
+**Copy non-git data rather than symlinking when size allows.**
+`cd examples/foo && python3 ../../engine/run.py` follows a directory symlink
+into the main checkout; relative parents then execute the wrong engine while
+passing honestly. A live build lost two hours of regression protection this way.
+If size requires symlinks, explicitly brief absolute executable paths, not `../..`.
 
-**Корень копий бери из профиля** (`worktrees_root`), а не выдумывай. Нет ключа —
-селись рядом с репозиторием (`../`), но скажи об этом в журнале одной строкой:
-копия рядом с рабочим деревом попадает под обходы каталога проекта и под
-`git clean -xdf`, а у владельца на этот счёт может быть своё правило — тогда оно
-и записано в профиле. Разъезд конвенций виден по симлинкам-мостам между старым и
-новым местом: один такой провисел битым месяц, указывая на давно удалённую копию.
-
-**Данные, лежащие вне git, отдавай блоку копией, а не симлинком** — если объём
-позволяет. Симлинк на каталог ломает относительные пути незаметно: команда вида
-`cd examples/foo && python3 ../../engine/run.py` уходит по симлинку в основную
-копию, и `../../` резолвится уже **там**. Агент правит движок у себя, а гейт
-прогоняет чужой, неизменённый — и честно зеленеет, потому что считает правильно,
-просто не то. Измерено на живом прогоне: два часа работы над движком шли без
-работающего регресса, и вскрылось это случайно.
-
-Объём не позволяет копировать — тогда симлинк, но **скажи об этом агенту в брифе
-явно**: всё, что запускается из подложенных каталогов, адресуется абсолютно, а не
-через `../..`.
-
-**До dispatch докажи готовность каждой изменяемой копии блока и исполнителя.**
-Инструкция от 17.09.2026 остаётся обязательной, но её текст не является
-доказательством окружения. После создания копии вызови
-`python3 <forge_home>/skills/fabrica/worktree-readiness.py <копия>`.
-Канонический контракт `.furca/worktree-setup.json` содержит явный locked bootstrap
-по существующим lockfiles и минимальную bounded проверку из техплана; helper не
-выбирает package manager и не запускает full suite. Контракт и receipt описаны в
+**Prove readiness of every writable block/executor checkout before dispatch.**
+Run `python3 <forge_home>/skills/fabrica/worktree-readiness.py <копия>` after
+creation. `.furca/worktree-setup.json` declares locked bootstrap from existing
+lockfiles and a minimum bounded plan check; the helper neither selects managers
+nor runs the full suite. Contract/receipt:
 `<forge_home>/skills/fabrica/references/worktree-readiness.md`.
 
-Dispatch разрешён только при `ready: true`: bootstrap завершился, lockfiles
-сохранены, declared bounded check действительно стартовал и прошёл, а при наличии
-`.githooks` активен local `core.hooksPath=.githooks` и исполняемый `pre-push`.
-Это проверяется отдельно от `prepare`, включая install с ignoreScripts. Чужой
-hooksPath не заменяется и не обходится: точный non-ready до согласованной
-композиции. Missing deps, ошибка setup, отсутствующий контракт или не стартовавшая
-проверка блокируют dispatch; системный интерпретатор не заменяет окружение.
-Не копируй virtualenv/node_modules основной копии. Бриф содержит путь к receipt,
-команды и разрешение повторить только locked bootstrap без правки общих файлов.
+Dispatch requires `ready: true`: completed bootstrap, unchanged lockfiles,
+actually executed successful check, and executable pre-push with active local
+`core.hooksPath=.githooks` when present. Verify independently of prepare,
+including ignoreScripts installs. Do not replace/bypass foreign hooksPath;
+remain non-ready until agreed composition. Missing deps/setup/contract or an
+unstarted check blocks dispatch; a system interpreter is no substitute.
+Do not copy main virtualenv/node_modules. Brief the receipt path, commands,
+and permission to repeat only locked bootstrap without shared-file edits.
 
-**Объявленная команда гейтов включает скан безопасности** (`admissio` кладёт его
-в набор на техплане: AITriage + секреты). Красный скан блокирует приёмку как любой
-гейт — «это же просто проверка» его не обходит. Детерминированный скан — на каждый
-блок; глубокий аудит VIGIL (с ролью `haruspex` для AI-слоя) — на вехе, не на блок.
+**The declared check profile includes security** from `admissio`: AITriage and
+secrets. A red scan blocks acceptance; a test-run label does not bypass it.
+Deterministic checks apply per block; deep VIGIL/AI-`haruspex` audits belong to
+separately authorized milestones under the check policy.
 
-**Файл окружения (`.env`) копия получает без боевых секретов.** Блоку нужны из него
-пути, каталог состояния, часовой пояс, режим — это копируется; токены и ключи
-заменяются заглушками. Иначе боевой секрет уезжает в каждую копию, а оттуда — в
-журнал сессии агента: он читает файл законно, ему нужны настройки. Измерено на
-живом прогоне 04.09.2026: двенадцать копий за сутки, по числу волн, и заметил это
-сам блок-агент в отчёте — диспетчер не заметил за двенадцать волн. Наружу ничего
-не уходит (файл под запретом git, журналы локальные), но секрет, попавший в
-контекст, живёт дольше задачи и лежит там, где его никто не ищет, а брошенные
-копии блоков делают это хуже. **Живой секрет выдавай адресно**: блоку, которому
-нужен настоящий вызов модели или телеграма, — и скажи в брифе, что он боевой.
-**Секрет уже попал в журнал — скажи владельцу и предложи ротацию:** вычистить
-журналы задним числом нельзя, а молчание превращает известный риск в неизвестный.
+**Worktree `.env` contains no production secrets.** Copy paths, state directory,
+timezone, and mode; replace tokens/keys with placeholders. Otherwise legitimate
+config reads put secrets in agent transcripts. Twelve copies in a day on
+04.09.2026 replicated credentials before a block agent noticed. Git exclusion and
+local logs do not remove exposure: context outlives tasks and abandoned copies
+compound it. Grant a real model/Telegram secret only to a block that needs it,
+explicitly marked production. If a secret entered logs, tell the owner and propose
+rotation; retroactive log cleanup cannot remove the exposure.
 
-**То же условие — на копию исполнителя.** Правило «двум исполнителям сразу — по
-своей копии» (`isolation: "worktree"`) неисполнимо там, где копию нечем оснастить:
-в тот же день блок-агент отказался селить исполнителей отдельно ровно поэтому и
-запускал их по очереди у себя. Предписанная изоляция при этом выглядела
-соблюдаемой, а узналось об этом только из его отчёта. Не можешь дать исполнителю
-оснащённую копию — скажи это в брифе прямо, чтобы агент не выбирал между двумя
-правилами молча.
+**Executor worktrees need the same readiness.** `isolation: "worktree"` is not
+achievable without setup. A block once ran executors sequentially in its own
+checkout for this reason. If you cannot supply a ready executor checkout, say so
+in the brief rather than letting the agent silently choose between conflicting rules.
 
-**Блок-агент запускается типом агента `artifex`** (`subagent_type:
-artifex`), а не безымянным агентом общего назначения. Модель для этой
-роли зашита в определении `<forge_home>/agents/artifex.md` и применяется
-сама — по той же причине, по которой бриф берётся из шаблона: **состав запуска не
-должен зависеть от того, что диспетчер вспомнил.** Раньше модель роли была
-записана здесь прозой, и на живом прогоне она не передавалась ни разу.
+**Launch blocks as `artifex`** (`subagent_type: artifex`), never an unnamed
+generic agent. Model lives in `<forge_home>/agents/artifex.md`; launch composition
+must not depend on dispatcher memory, as earlier prose-only selection never applied.
 
-Определение даёт **Sonnet**: блок приходит с готовым брифом и контрактом, а
-`artifex` на opus дал 26% всего расхода за 30 дней до 10.10.2026. Но два случая
-требуют Opus, и тут модель передаётся **явным параметром** `model: "opus"` —
-определение их различить не может:
+The definition supplies **Sonnet**: a ready brief/contract suffices; artifex on
+opus consumed 26% of 30-day spending through 10.10.2026. Two cases require
+explicit `model: "opus"` because the definition cannot distinguish them:
 
-- **Блок с `Complexity: hard`** в `docs/furca/blocks/<блок>.md`. Только ядро продукта
-  (расчёты, деньги, права доступа, данные, которые читают как факт) и безопасность
-  (аутентификация, секреты, персональные данные) — там ошибка молчаливая и дорогая,
-  и экономия на модели окупается хуже всего. Миграции, конкурентность, внешние API
-  и архитектура — `standard`: в них ошибка громкая и ловится приёмкой, а страховка —
-  эскалация ниже. Раздела нет в блоке, заведённом до этого правила, — считай
-  `standard`, но если блок очевидно касается денег, прав или безопасности, считай `hard`.
-- **Эскалация: блок, дважды не принятый на приёмке.** Следующий запуск этого блока
-  — `model: "opus"`. Два возврата подряд на Sonnet — сигнал, что блок ему не по
-  силам, а третья такая же попытка стоит дороже, чем один запуск на opus. В журнал
-  идёт строка с причиной (ниже, пометка «эскалация»).
+- **A block with `Complexity: hard`** in `docs/furca/blocks/<блок>.md`:
+  domain core (calculations, money, rights, factual data) or security
+  (authentication, secrets, personal data). Migrations, concurrency, external APIs,
+  architecture are standard: visible failures are caught at acceptance.
+  A missing legacy Complexity section means standard unless clearly money/rights/security.
+- **Escalation after two acceptance returns**: next launch uses `model: "opus"`.
+  A third identical Sonnet attempt costs more than one Opus launch. Log the reason.
 
-Единственное, что перебивает всё это, — непустой `agent_models.block_agent` в
-профиле: тогда передай `model` явным параметром, он перебьёт и определение, и
-`hard`, и эскалацию.
+A nonempty profile `agent_models.block_agent` overrides the definition, hard
+selection, and escalation; pass `model` explicitly.
 
-**Запуск упал «agent type not found» — это не повод запускать агента общего
-назначения.** Так выглядит ровно один случай: система обновилась, а сессия открыта
-раньше, чем появились определения. Реестр агентов в открытой сессии обновляется, но
-с задержкой, поэтому по порядку: **повтори запуск чуть позже** — обычно этого
-достаточно; не помогло — скажи владельцу в терминал (и в канал, если он есть), что
-нужен перезапуск Claude Code, и **останови запуск блоков**, вернув их задачи в
-`todo`. Чего делать нельзя ни на одном шаге — подменять тип агента общим: это вернёт
-всё к тому, из-за чего роли и не работали, блоки молча пойдут моделью сессии, а
-выглядеть это будет как нормальная стройка.
+**`agent type not found` never licenses a generic substitute.**
+Definitions may be newer than the session: retry after registry refresh delay.
+If still failing, notify the owner in terminal/channel, request a Claude Code
+restart, stop block launches, and return their tasks to `todo`.
 
-**Задание собирается из `<forge_home>/templates/block-agent-brief.md`** — подставь
-`{{...}}` и передай агенту промптом (сторож `guard-wave-width.py` отклонит запуск
-`artifex` с незаполненным `{{…}}` и назовёт поля — заполни и запусти снова, #155).
-Что в нём есть (и почему каждый пункт там):
+**Build the prompt from `<forge_home>/templates/block-agent-brief.md`** by filling
+`{{...}}`. `guard-wave-width.py` rejects unfilled `{{…}}` on artifex launches
+and names fields; fill and retry (#155). Include:
 
-- файл его блока `docs/furca/blocks/<блок>.md` — контракт, по которому его будут
-  принимать;
-- **язык** из настроек (`language`) — иначе агент ответит по-английски, а
-  документы проекта окажутся на двух языках;
-- **его стенд**: диапазон портов, имя compose-проекта и площадка — `{{stand host}}`
-  и при заданном хосте `{{stand directory}}` (см. выше), плюс сказано ли
-  ему, что схему в этой волне ведёт он. Плейсхолдеры заполняются осмысленно, а не
-  первым свободным числом: незаполненный диапазон — это тот же общий стенд, только
-  с видимостью изоляции;
-- `constitution.md` — принципы проекта, включая ограничения из анкеты (например
-  запрет проверок на живой базе, если у продукта есть живые пользователи);
-- **кто чем владеет** — это надо сказать агенту прямо, иначе параллельная стройка
-  утонет в конфликтах слияния. Агент правит **только код своего блока и свой файл
-  `docs/furca/blocks/<блок>.md`** (в нём же ведёт **состояние** — по ходу, а не в
-  конце: если он умрёт, это единственный след, который останется).
-  **Состояние — не хроника.** Файл отвечает на четыре вопроса: где стоим, что
-  дальше, чем проверено, что осталось незакрытым; свежая запись заменяет
-  прежнюю, а не дописывается под ней. Хронику хранит `git log` — точнее и
-  бесплатно, и пересказывать её прозой запрещено. Измерено на живом проекте:
-  журналы шести блоков выросли до 6358 строк — втрое больше всей документации
-  самого продукта, — и каждое продолжение после обрыва по лимиту начиналось с
-  чтения этих строк целиком. Потолок файла блока — 120 строк; упёрся —
-  выкидывай хронику, а не заводи второй файл.
-  Общие файлы состояния — `tasks.md`, `progress.md`, `questions.md`,
-  `decisions.md` — **трогает только диспетчер**, в основной копии. Два агента,
-  дописывающих один `tasks.md` в своих копиях, дают конфликт на каждой приёмке, а
-  на общем журнале — ещё и потерянные строки;
-- предписанные способы работы: тесты пишутся до кода; расследование бага — до
-  правки, а не вместо неё; перед сдачей — фактическая проверка, а не «по коду
-  должно работать»;
-- **профиль и бюджет проверки изменения** — изменённый путь/ближайший отказ и
-  применимые проверки контракта. Используй имеющийся замер bounded-профиля;
-  не измеряй полный набор заново ради этого пункта. Полный integration/coverage/
-  mutation/audit-прогон — только по отдельному запросу владельца, не после
-  каждой правки и не как автоматическое условие каждой приёмки. Состав и профиль
-  передаются блоку и записываются в evidence (решение21.11.2026, admissio);
-- **запрет ждать через `sleep`** и указание на `Monitor` с until-циклом как
-  единственный способ дождаться внешнего события. `sleep 300; <опрос>` в Bash не
-  ждёт: харнесс уводит команду в фон и возвращает управление через секунду, а
-  агент платит за пустой ход полным перечитыванием контекста. Замерено: 24 такие
-  попытки, 165 холостых ходов из 398, 29% расхода захода за 15 минут простоя.
-  Правило живёт в брифе, потому что сам агент нашёл правильный инструмент только
-  на двадцать четвёртой попытке — то есть лечится не догадкой, а указанием;
-- **условия, при которых механическая задача обязана уйти субагенту
-  `optio`** (готовый контракт, механическая работа, не трогает миграции,
-  политики и деньги, объём больше мелочи), и требование отметить в журнале блока
-  по каждой задаче — сделана она исполнителем или самим агентом. Условия живут в
-  брифе, а не здесь: бриф агент читает, скилл — нет. Раньше это было написано
-  разрешением («дробить можно»), и за 26 запусков блок-агентов исполнитель не
-  поднялся ни разу — тот же класс дефекта, что модель роли, записанная прозой;
-- запрет расширять скоуп: то, чего нет в его блоке и в спеке, не строится, и
-  запрет решать за владельца вопросы из `questions.md`;
-- **уборка за собой**: остановленный сервер с перепроверкой порта, удалённые из
-  общей базы смоук-данные, демо-данные приведены сидом к эталону;
-- **как проверять страницу в живом браузере**, включая штатный обход занятого
-  браузерного инструмента — и требование сказать прямо, если проверить не удалось.
+- `docs/furca/blocks/<блок>.md`, the acceptance contract.
+- Profile `language`; otherwise project documents become bilingual.
+- Stand range, compose name, `{{stand host}}`, optional `{{stand directory}}`,
+  and schema ownership. Meaningful allocations, not arbitrary numbers.
+- `constitution.md`, including intake constraints such as no live-database checks.
+- **Ownership**: only block code and its `docs/furca/blocks/<блок>.md`.
+  Maintain state throughout, not only at the end, so interruption leaves a trail.
+  **State is not a chronicle**: current position, next work, verification, remaining
+  gaps. Replace old state rather than append history; `git log` already stores it.
+  Six block journals reached 6358 lines, three times all product documentation,
+  reread on every continuation. Maximum block file: 120 lines; remove history,
+  never create a second journal.
+  Only the dispatcher edits shared `tasks.md`, `progress.md`, `questions.md`,
+  `decisions.md` in main; parallel edits cause acceptance conflicts/lost log lines.
+- Work methods: tests before code in named core; investigate bugs before fixes;
+  actually verify before handoff rather than infer from code.
+- **Change-check profile and budget**: changed path/nearest failure and applicable
+  contract checks. Reuse bounded-profile timing, not a new full-suite benchmark.
+  Full integration/coverage/mutation/audit requires separate owner authorization,
+  never every edit/acceptance. Include profile/composition in brief and evidence
+  (21.11.2026, admissio).
+- **No `sleep` waits**; use `Monitor` with an until-loop for external events.
+  Harness-backgrounded `sleep 300; <опрос>` returns immediately and burns full
+  context turns: 24 attempts, 165 idle turns of 398, 29% spending in 15 idle minutes.
+  Explicit instructions matter: the agent found the right tool only on attempt 24.
+- **Mandatory `optio` delegation conditions**: ready contract, mechanical work,
+  more than a tiny change, no migrations/policies/money. Record executor versus
+  self for each task. Keep criteria in the brief the agent reads; permissive prose
+  previously produced zero executor launches over 26 blocks.
+- No scope expansion beyond block/spec; no deciding owner questions in `questions.md`.
+- Cleanup: stop server, verify free port, remove smoke rows, restore demo seed.
+- Real-browser page verification, supported busy-tool fallback, and an explicit
+  statement if verification could not be performed.
 
-Взял задачу — статус `in_progress` в `tasks.md` сразу, а не после. Иначе
-упавшая сессия не отличит взятую задачу от свободной.
+Mark tasks `in_progress` immediately on taking them, not afterward.
 
-**Задача, снятая решением, переводится в `cancelled`** — со ссылкой на решение
-(ID решения: `D-<32 hex>` или прежний `Dnnn`) в её тексте, а не остаётся в `failed` и не переписывается в `done`.
-`failed` означает «упала, причина в журнале, блок стоит», и такая задача
-предписана к показу владельцу: он видит провал, которого не было, а ты при
-восстановлении картины не отличаешь её от настоящего падения и идёшь разбирать
-несуществующую поломку. `done` — другая неправда: работа не делалась, и
-следующий читатель решит, что поведение в продукте есть. На живом проекте снятая
-задача простояла в `failed` две недели, всё это время показываясь в сводке как
-провал.
+**Decision-removed work becomes `cancelled`**, with decision ID
+(`D-<32 hex>` / legacy `Dnnn`) in its text. Not failed (a visible breakdown
+requiring investigation), nor done (unperformed behavior misrepresented as built).
+A cancelled task once appeared as failure in summaries for two weeks.
 
-**Время в журнале берётся у системы, а не из головы.** Каждая строка
-`progress.md` датируется тем, что вернул `date '+%Y-%m-%d %H:%M'` в момент записи.
-Своего времени модель не знает и пересчитывает пояса на глаз: на одном заходе
-журнал обгонял часы на 2 ч 40 мин и уводил записи в следующие сутки, на другом —
-на 25 минут, и сверка с `git log` дала противоречие «событие записано, коммитов
-после него нет». Журнал — единственный источник хронологии захода: по нему считают,
-сколько шла волна и когда блок встал, а сводка показывает эти события владельцу.
-Проверка формата состояния теперь заворачивает записи, датированные позже текущего
-момента.
+**Log timestamps come from the system:** `date '+%Y-%m-%d %H:%M'` at write time.
+Models invent timezones: measured drift was 2h40m into the next day and 25 minutes
+against git history. Logs define wave/block chronology; state validation now
+rejects future-dated entries.
 
-**Каждый запуск агента записывается в `progress.md` — с ролью и моделью.** Строка
-вида:
+**Log every agent launch with role and actual model, including its source.**
+Existing compatibility examples:
 
 ```
 2026-08-08 14:05 [dispatcher] Запущен блок api: роль artifex, модель sonnet (из определения роли)
@@ -789,22 +548,16 @@ artifex`), а не безымянным агентом общего назнач
 2026-08-09 10:30 [dispatcher] Запущен блок web: роль artifex, модель opus (перебила определение: agent_models.block_agent из профиля)
 ```
 
-Модель называется та, с которой агент фактически пошёл, и в скобках — откуда она
-взялась: из определения роли, из пометки `hard`, из эскалации или из `agent_models`
-профиля (тогда с пометкой, что она перебила определение). Это не отчётность ради отчётности: то, что исполнитель не
-запускался ни разу за две стройки, вскрылось только ручным разбором транскриптов
-постфактум. Роль и модель, не попавшие в журнал, невидимы — а невидимое не чинят.
+Distinguish definition, hard, escalation, and profile override. Without records,
+unused executor roles were discovered only by postmortem transcript reading.
+Configured and actually observed models must not be conflated.
 
-**Запущенную волну не опрашивают.** Сессия просыпается сама по завершении
-фонового агента — это и есть сигнал. Ходы вида «посмотрю, как там блок» стоят
-полного перечитывания твоего контекста каждый: на одном заходе диспетчер вычитал
-19,6 млн токенов из кэша, пока ждал сдающийся блок теми же ходами, которыми блок
-ждал свой прогон. Нужно дождаться чего-то в файловой системе (маркер, коммит,
-освободившийся порт) — жди `Monitor` с until-циклом, а не `sleep` в Bash: `sleep`
-уходит в фон и возвращается мгновенно, ожидания не происходит. Два хода подряд,
-ничего не изменившие, — это опрос, а не работа.
+**Do not poll a launched wave.** Agent completion wakes the session.
+Status-only turns reread full context: one dispatcher consumed 19.6 million cached
+tokens while waiting. For filesystem markers, commits, or ports use `Monitor`
+with an until-loop, not backgrounded `sleep`. Two unchanged turns are polling, not work.
 
-## Шаг 3 — приёмка блока
+## Step 3 — block acceptance
 
 **Focused direct consumers.** For a changed public API, first follow
 [the direct-consumer contract](references/direct-consumers.md). Review discovery
@@ -828,397 +581,253 @@ changed flow. At final spec reconciliation run `--accept` without a block/task
 filter. Legacy packages without a map remain compatible; do not manufacture a
 new full-project documentation task for a small change.
 
-Блок сдан — не значит принят.
+A delivered block is not yet accepted.
 
-**Приёмка начинается с продуктового вопроса и без ответа на него не идёт дальше:
-что пользователь может сделать после этого блока, чего не мог до него.** Ответ —
-одна фраза действием пользователя («аудитор завершает проверку и получает PDF»,
-«управляющий видит список чек-листов и открывает любой»), а не перечень задач и не
-названия модулей. Ответа нет — блок не принят, и это не формальность: девять
-пунктов ниже проверяют, что блок сделан правильно, и ни один не спрашивает, сделан
-ли он **зачем**. Замерено 17.09.2026: из девяти пунктов приёмки продуктовый ровно
-один, и диспетчер, честно идущий по списку, приходит в оснастку по инструкции, а
-не по слабости.
+**Start with the product question: what can a user now do that they could not do
+before?** Require one sentence expressing a user action, not task/module names:
+finishing an audit and obtaining its PDF, or opening a checklist from a list.
+Without an answer, do not proceed. The older nine-point list checked correctness
+without purpose and led a conscientious dispatcher toward tooling (17.09.2026).
 
-Эта же фраза уходит в журнал приёмки и в отчёт владельцу **первой строкой**, до
-любых чисел прогона. Числа идут ниже, как подтверждение, что сделанное не сломано.
-Блок, чей ответ на продуктовый вопрос — «ничего, это оснастка», принимается
-нормально, но **счётчик оснастки за волну на нём растёт**: волна, где такой ответ
-дали больше половины блоков, закрывается вопросом владельцу, а не тихо.
+Lead both acceptance log and owner report with that sentence; check numbers
+follow. Tooling-only blocks can be accepted, but count them: if more than half a
+wave is tooling, close with an owner question rather than silently.
 
-**Первое — убедись, что за блоком не осталось живых исполнителей.** Блок-агент мог
-запустить субагента и сдаться, не дождавшись его: отчёт блока
-обязан назвать запущенных исполнителей и их состояние. Есть незавершённый — либо
-дождись, либо явно реши, что его работа не нужна, и запиши это в журнал. **Пока
-это не выяснено, файлы блока не правь.** Проверено: диспетчер взялся дополнять
-работу сданного блока, не зная, что в те же файлы пишет живой исполнитель; тот
-видел файл в разных промежуточных состояниях. Обошлось случайно — с равной
-вероятностью один затёр бы другого.
+**First establish whether any executor still writes the block's files.**
+The handoff must name executors and their state. Wait for unfinished work or
+explicitly decide it is unnecessary and log that decision. **Do not edit until
+ownership is clear**; a dispatcher once unknowingly raced a live executor.
 
-Дальше по порядку, и ни один пункт не пропускается:
+Then perform every applicable step in order:
 
-1. **Посмотри изменения** — но именно изменения агента:
-   `git diff <основная ветка>...HEAD` (**три точки**) или `--right-only`. С двумя
-   точками в дифф попадут твои собственные правки файлов состояния, сделанные пока
-   агент работал, и они будут выглядеть как **удаления, сделанные агентом**. Так
-   легко обвинить блок в том, чего он не делал. Смотри: соответствует ли сделанное
-   контракту блока, не расширен ли скоуп, нет ли секретов в коде, не трогал ли
-   агент общие файлы состояния (`git log --oneline <ветка>...HEAD --right-only --
-   tasks.md progress.md` должно быть пусто).
-2. **Влей рабочую копию** в основную ветку и убери её
-   (`git worktree remove`). Конфликты разрешает диспетчер, а не блок-агент: у
-   него нет картины по остальным блокам.
-   **Стенд блока погаси до удаления папки** — `docker compose -p <проект>-<блок>
-   down -v`, а при заданном `stand_host` — там же, где он жил:
-   `ssh <stand_host> "docker compose -p <проект>-<блок> down -v"`, затем удали
-   каталог копии на площадке (`<stand_root>/<проект>-<блок>`) командой её
-   оболочки. Проброс портов блок закрывает сам; не закрыл — на порту блока здесь
-   слушает `ssh` проброса, и это единственный слушатель, которого гасят `kill`
-   по pid, сверив `ps`, что это именно он. Compose-проект живёт в демоне Docker, а не в дереве: удаление папки
-   его не трогает, а после удаления гасить уже нечем — файла compose нет, остаётся
-   только имя. Замерено на машине владельца: два стека от снятых копий держали по
-   целому ядру процессора и по своей базе четверо и пятеро суток. Ничего при этом
-   не падало и не сигналило — стенд просто оставался жить и копился прогон за
-   прогоном.
+1. **Inspect the agent's changes**, using
+   `git diff <основная ветка>...HEAD` (**three dots**) or `--right-only`.
+   Two dots includes your concurrent state changes as apparent agent deletions.
+   Check contract fit, scope, secrets, and untouched shared state:
+   `git log --oneline <ветка>...HEAD --right-only -- tasks.md progress.md` must
+   be empty.
+2. **Merge into main and remove the worktree** (`git worktree remove`).
+   The dispatcher resolves conflicts with cross-block context.
+   **Stop its stand before deleting the folder**:
+   `docker compose -p <проект>-<блок> down -v`, or remotely
+   `ssh <stand_host> "docker compose -p <проект>-<блок> down -v"`;
+   remove remote `<stand_root>/<проект>-<блок>` afterward with its shell.
+   The block closes forwarding; if not, inspect `ps` and kill only that
+   task-owned SSH forwarding listener. Docker projects outlive directories;
+   deleted compose files make cleanup harder. Two abandoned stacks once consumed
+   a CPU core and database each for four/five days.
 
-   **Погаси и то, что подняла копия помимо Docker** — тоже до удаления папки.
-   Гасится не только контейнер: дев-сервер блока живёт обычным процессом, и
-   удаление каталога его не трогает. 11.09.2026 блок приняли и слили, копию сняли
-   правильно, а `next-server` держал свой порт **через час после приёмки**; его
-   `cwd` указывал в каталог, которого на диске уже не было. Сирота молчаливая:
-   в `git worktree list` её нет, в `docker ps` нет, CPU ноль — обычным взглядом
-   не находится. Пока папка ещё на месте, процессы копии перечисляются одной
-   командой:
+   **Stop non-Docker processes before deletion too.** A detached next-server
+   survived acceptance by an hour on 11.09.2026 with a deleted cwd, absent from
+   worktree/docker lists and idle CPU. While the folder exists:
 
    ```bash
    lsof -a -d cwd +D <копия> -t
    ```
 
-   Одного сигнала верхнему процессу мало: стенд поднимается через `npm exec`, и
-   сервер отделяется от родителя — на том замере это были две независимые записи
-   в `ps`. Поэтому гаси **каждый** полученный pid, а перед этим посмотри `ps` по
-   нему: не ты запускал — не трогай.
+   Inspect `ps` for **each** PID and stop only processes you launched;
+   stopping an npm exec parent does not stop its detached server.
 
-   **Уборка заканчивается проверкой, а не намерением.** Три ответа, все дешёвые:
+   **Verify cleanup rather than assuming it:**
 
    ```bash
-   git worktree list | grep <блок>                  # пусто
-   lsof -a -d cwd +D <копия> -t                     # пусто (папки уже нет — тем более)
-   lsof -nP -iTCP:<порт блока> -sTCP:LISTEN         # пусто
+   git worktree list | grep <блок>                  # empty
+   lsof -a -d cwd +D <копия> -t                     # empty, including after deletion
+   lsof -nP -iTCP:<порт блока> -sTCP:LISTEN         # empty
    ```
 
-   Задан `stand_host` — четвёртый ответ, с площадки:
-   `ssh <stand_host> "docker compose ls -a --filter name=<проект>-<блок>"` —
-   только заголовок.
+   Remote fourth check:
+   `ssh <stand_host> "docker compose ls -a --filter name=<проект>-<блок>"`
+   must show only the header. **Acceptance requires these results.** Five
+   abandoned worktrees were found manually, two with unmerged code while tasks
+   remained in_progress for two and a half weeks.
+3. **Run applicable checks in a fresh clone.** At block acceptance, run block
+   tests, direct-consumer checks, and the fast core-reference command declared
+   in `CLAUDE.md` (seconds, not minutes). At wave close, use the declared
+   bounded integration profile once. A full suite, coverage/mutation campaign,
+   or audit requires separate explicit owner authorization under the later
+   21.11.2026 check policy; older full-wave wording does not override it.
 
-   **Блок не принят, пока эти ответы пусты не стали.** Шаг «убери копию» был
-   записан в этом скилле и без проверки держался памятью диспетчера — на разборе
-   папки проектов нашлись пять брошенных копий блоков, в двух из них лежала
-   неслитая работа: код блока существовал только в его ветке, а `tasks.md`
-   две с половиной недели показывал задачи как `in_progress`. Со стороны это
-   неотличимо от «блок ещё пишется».
-3. **Прогони тесты из свежего клона.** Что именно прогонять — зависит от того,
-   сдаёшь ты блок или закрываешь волну:
-   - **на приёмке блока** — тесты блока, тесты его прямых потребителей и
-     быструю проверку ядра продукта (та команда из `CLAUDE.md`, что считает
-     эталонный результат на сохранённых примерах, — секунды, а не минуты);
-   - **на закрытии волны** — весь набор, целиком, один раз.
+   **An end-to-end product scenario closes a wave**, not a check run. Green
+   tests without a working whole user capability mean no product progress.
+   On 17.09.2026 two staged builds had green blocks without advancing the spec.
 
-   **Полный прогон — не то, чем волна закрывается, а то, чем она проверяется на
-   отсутствие поломок.** Закрывает её сквозной сценарий: волна закрыта, когда
-   кусок продукта работает у пользователя целиком (шаг 6, первый такт) — не
-   «блок api готов», а «месяц считается в браузере». Зелёный полный прогон без
-   такого сценария означает волну, которая ничего не построила, и записывается
-   именно так. Причина в устройстве графа: этап определён сквозным результатом, а
-   приёмка смотрела на принятые блоки, поэтому волна бывала зелёной, не сдвинув
-   ни одного пункта спеки — замерено на двух живых стройках 17.09.2026.
+   Full suites at every block were measured as expensive with no extra defects
+   found in a parallel-build week. Live runs instead caught deployment failures,
+   502s, and a Cyrillic installer failure missed by `bash -n`; fresh diff review
+   helped too. Direct-consumer checks remain necessary because blocks can break neighbors.
 
-   Полный набор на каждой приёмке измерен и признан невыгодным: за неделю
-   параллельной стройки он не поймал ни одного дефекта, который не был бы виден
-   дешевле, а стоил минут на каждом из десятка блоков. Дефекты ловились живым
-   запуском (раскатка встала, стенд отдал 502, установщик упал на кириллице
-   мимо `bash -n`) и чтением дифа свежим взглядом. Но соседа блок ломает
-   по-прежнему — поэтому волна без полного прогона не закрывается, и клон
-   обязателен: не в рабочей копии (у тебя самого работает то, что не
-   переезжает). Клонируй основную копию во временный каталог
-   (`git clone <путь к основной копии> <временный каталог>`) и прогоняй там: клон
-   локального репозитория — копирование файлов, а не сеть, поэтому это дешевле,
-   чем выглядит, и тот же клон нужен для проверки «набор красный без кода блока».
-   Тестам нужна база — при заданном `stand_host` она живёт в стенде приёмки на
-   площадке, а клон гоняет тесты здесь через проброс её порта; поднимать базу
-   под прогон здесь нельзя, даже на один раз.
-   **Красный клон при зелёной рабочей копии — блок не принят:** для прогона нужно
-   то, чего в репозитории нет. Так ловятся оба измеренных случая. Первый: `.env`
-   лежит вне git, у агента он есть, в основной копии его нет, и после слияния
-   проект не собирается — поэтому в репозитории обязан лежать закоммиченный пример
-   (`.env.example`) с именами и безопасными значениями, без него ни следующая
-   сессия, ни другой человек проект не поднимут. Второй: состояние, собранное
-   руками, — артефакты сборки, кэш, заведённые данные, — которого канонической
-   командой не получить; прогон был зелёным только у того, кто его собрал.
-   Раньше это лечилось правилом про `.env.example`, но правило проверялось глазами,
-   а клон проверяет прогоном.
-   **Зови объявленную команду прогона, а не собирай свою** — путь к ней в
-   `docs/furca/plan.md`, раздел «Проверки качества». Собранная на месте команда
-   расходится с тем, что гоняет хук и CI, и «зелено у меня» перестаёт что-либо
-   значить. Команда есть, но падает — блок не принят. **Команды нет вовсе** (проект
-   начат до этого требования) — заведи `chores` на её появление, проведи приёмку
-   прогоном, собранным на месте, и **запиши в журнал, что канонической команды у
-   проекта пока нет**. Собирать её вместо задачи нельзя: без объявленной точки
-   входа у проекта после стройки не останется ничего, что может покраснеть, а
-   собранная на месте команда исчезнет вместе с сессией.
-   **Тем же заходом прогони статические проверки проекта** — команды в
-   `docs/furca/plan.md`, раздел «Проверки качества». Красная проверка означает то
-   же, что красный тест: блок не принят. Они ловят то, чего не видят ни тест, ни
-   смоук: импорт мимо графа блоков, оставленный мёртвый файл, съехавший порог
-   покрытия. Раздела нет или он пустой — это дефект подготовки проекта, а не
-   повод пропустить шаг: заведи служебную задачу (`chores`), вызови скилл
-   `admissio` и поставь проверки, прежде чем принимать следующий блок.
-   Лог прогона или CI на тысячи строк не читай сам: спроси `lector`
-   (`subagent_type: lector`), что в нём упало и на какой строке, — это его работа.
-   **Прочитай состав прогона, а не только код возврата.** Ноль выполненных
-   проверок и двести зелёных дают на выходе одинаковый ноль — то есть код возврата
-   не отличает «проверено» от «не проверялось». Возьми машинный отчёт **того
-   прогона, который сделал сам** (формат объявлен в `docs/furca/plan.md`, раздел
-   «Проверки качества») и сверь три числа: сколько проверок выполнено, сколько
-   пропущено, сколько заявлено в контракте блока. Блок **не принят**, если: есть
-   пропуск без объявленной в отчёте причины; выполненных меньше, чем на прошлой
-   приёмке этого проекта; в контракте блока есть пункт, которому не сопоставлена ни
-   одна выполненная проверка. Класс, который это ловит, измерен в трёх проектах:
-   обёртка вокруг объявления теста (`if (!DATABASE_URL) return` до регистрации)
-   убирает проверки из отчёта совсем, и прогон остаётся зелёным; `skip` по
-   переменной среды виден, но никто на него не смотрит; ассерт, который не может
-   упасть, засчитывается как выполненная проверка.
-   **Покрытие держится относительным порогом:** ниже, чем на прошлой приёмке этого
-   проекта, — блок не принят; абсолютная цифра из принципов проекта остаётся
-   ориентиром и сама по себе блок не заворачивает. Решение 28.08.2026 по замеру 61
-   дефекта: абсолютный порог не поймал ни одного, зато подталкивает дописывать
-   тесты без ассертов ради процента — а такой тест приёмка засчитает выполненной
-   проверкой.
-   **Числа приёмки — одна строка, и она не первая.** Выполненные, пропущенные и
-   покрытие пиши строкой приёмки: сравнивать не с чем, пока предыдущие числа
-   нигде не лежат. Но именно **одной** строкой и после продуктовой: замерено
-   17.09.2026, что усыхание набора сторожат сразу три механизма (состав прогона,
-   покрытие не ниже прошлого, планка числа тестов), каждый требовал своей записи,
-   и заход с двумя сделанными задачами оставил двенадцать записей в журнале —
-   отсюда доля коммитов, не относящихся к продукту. Числа — подтверждение «не
-   сломали», и место у них соответствующее.
-   **Проект начат раньше этих правил — правило задаёт базу, а не заворачивает
-   блок.** Нет предыдущей строки приёмки в журнале: запиши числа как базу и скажи
-   об этом явно, чтобы следующая приёмка знала, откуда база взялась; условия «меньше,
-   чем на прошлой приёмке» и «покрытие ниже прошлого» в этот раз не применяются.
-   Формат машинного отчёта в техплане не объявлен: заведи задачу `chores` на его
-   объявление (как и для отсутствующего раздела «Проверки качества»), проведи эту
-   приёмку по коду возврата и **запиши в журнал, что состав прогона не
-   проверялся**. Останавливать идущую стройку из-за обновления инструмента дороже,
-   чем один непроверенный состав, — но молчать об этом нельзя, иначе гейт тихо
-   вернётся к коду возврата и никто не заметит. Тот же приём уже применён к записи
-   о запуске блока: правило включается маркером и не задевает журналы, которые
-   велись до него.
-   **Блок трогал схему — накати миграции на пустую базу**, а не на свою, где они
-   уже стоят. Только с нуля видно, что история схемы цела: два листа после слияния
-   валят накат целиком, а на уже накатанной базе всё выглядит рабочим. Это
-   проверка, которая обязана падать, — и ловит она ровно тот случай, который в
-   отдельных ветках невидим.
-4. **Прогони сквозной смоук главного сценария из `spec.md`** — фактически:
-   вызвать эндпоинт, открыть страницу, отправить команду боту. «Тесты зелёные» и
-   «продукт работает» — разные утверждения.
-   **Проверь сам гейт порчей, а не только его цвет.** Прежде чем поверить
-   зелёному прогону, испорти код, который гейт обязан проверять, и убедись, что
-   он покраснел; потом верни копией, снятой до порчи. Зелёный гейт означает «не
-   нашёл» только если он смотрит туда, куда должен — а он может честно считать
-   не то: смотреть в чужую копию через подложенный симлинк, брать собранный
-   артефакт вместо исходника, запускать интерпретатор не из той среды. Ни один
-   прогон этого не покажет: код возврата 0 и правильные на вид цифры. Это то же
-   правило «проверка, которая не падает на испорченном входе, — не проверка», но
-   применённое к гейту, а не к тесту.
-   **Блок отдаёт или потребляет контракт — спроси проверку контракта.** У
-   каждого контракта из техплана обязана быть исполняемая проверка со стороны
-   этого блока: потребитель проверяет, что зовёт объявленное, поставщик — что
-   отдаёт объявленное. Нет её — блок не принят. Исключение одно: **в проекте нет
-   ни одной проверки контракта** — значит практика вводится только сейчас, и это
-   `chores` на её заведение плюс запись в журнал, а не возврат блока. Причина в
-   устройстве стройки:
-   блоки идут параллельно и не видят друг друга, поэтому расхождение всплывает при
-   слиянии, у того, кто его не вносил, и разбирается вслепую.
-   **Блок трогал экраны — сверь их с эталоном** (`docs/furca/design/`). Сверку
-   делает субагент `norma` (`subagent_type: "norma"`,
-   модель у роли своя): дай ему эталонный модуль, адрес поднятой страницы или пути
-   снимков от блока и список состояний — пусто, загрузка, ошибка, нет прав. Он
-   вернёт расхождения текстом. Сам снимки не открывай: картинка весит 30-180 тысяч
-   токенов, остаётся в твоём контексте до конца стройки и перечитывается на каждом
-   ходу — на этой стройке 40 таких чтений стоили 20% расхода блок-агентов. Чтение
-   изображения тебе запрещено хуком, и запрет — не повод пропустить сверку.
-   Критерий прежний: не «похоже», а совпадает ли то, что на экране. Расхождение —
-   либо задача в граф, либо вопрос владельцу, если непонятно, что верно; молча
-   принять нельзя. Эталона у проекта нет вовсе, а экраны есть — это дефект подготовки:
-   заведи `chores` и сведи эталон по разделу «Эталон пришёл позже» в `ordo`,
-   прежде чем принимать следующий блок с экранами.
-   **Тем же заходом сверь со спекой сценарии, которых блок касается** — как
-   пользователь, а не чтением кода, включая пути отказа и права (шаг 6, пункт 1).
-   Это частичная сверка: полная остаётся в конце стройки. Причина в замере — сверка
-   свежим взглядом нашла 49% дефектов, набор тестов блока 0%, и дешевле находить их
-   пока контекст блока ещё жив, чем в конце, когда правит уже другой агент.
-   Найденное расхождение — не приёмка «с замечанием», а задача в `tasks.md`
-   и незакрытый блок.
-   **После смоука убери за собой и проверь, что убрал.** Поднятый сервер держит
-   порт, и следующий блок-агент упрётся в него или, хуже, будет смотреть на чужой
-   старый процесс и не понимать, почему видит не свои изменения. Проверять надо
-   **освободившийся порт**, а не код команды остановки. Две ловушки, обе проверены
-   на практике и обе молчаливые:
-   - шаблон вроде `pkill -f "node src/server.js"` не совпадёт с реальной
-     командной строкой, если в ней есть флаги (`node --env-file=... src/server.js`);
-   - остановка задачи оболочки (`kill %1`) убивает `npm`, а не порождённый им
-     `node`, который и держит порт.
-   Порядок такой: **сначала контейнеры через compose под своим именем**
-   (`docker compose -p <проект>-accept down -v`) — это снимает и порт базы, и том;
-   при заданном `stand_host` — там: `ssh <stand_host> "docker compose -p
-   <проект>-accept down -v"`, затем закрой свой проброс портов и проверь, что
-   `ssh <stand_host> "docker compose ls -a --filter name=<проект>-accept"` отдаёт
-   только заголовок;
-   **и только потом** слушателя порта приложения: взять его
-   (`lsof -nP -iTCP:<порт> -sTCP:LISTEN -t`), убить именно его, **затем проверить
-   порт снова** — и только после этого писать в отчёт, что сервер остановлен.
-   **Слушателя на порту базы стенда не убивать никогда, как и любого, кого ты не
-   запускал.** На порту контейнера слушает не база, а проксировщик Docker
-   (`com.docker.backend`, `docker-proxy`), и `kill` по нему кладёт демон вместе со
-   **всеми контейнерами машины**. Проверено 17.09.2026: блок убирал свой стенд и
-   остановил стенды двух соседних проектов, к стройке отношения не имеющих, —
-   семь минут простоя, и узнал он об этом, только когда не смог поднять своё
-   обратно. Перед `kill` посмотри `ps` по полученному pid: не ты запускал — это
-   инфраструктура машины, а не твой хвост. Иначе «сервер остановлен» будет ложью, которую
-   обнаружит следующий агент — и потратит время, глядя на чужой старый процесс.
-   **Данные своего смоука тоже убери** — то же правило, что у блок-агентов: строки,
-   созданные проверкой, удаляются из общей базы, демо-данные приводятся сидом к
-   эталону. Требовать уборки от агента и не убирать за собой — худший вид примера.
-5. **Проверь документы блока**: `docs/furca/blocks/<блок>.md` отражает
-   реальность, `progress.md` пополнен, `CHANGELOG.md` обновлён. Не обновлены —
-   блок возвращается агенту на доработку. **Сверяй пункты готовности своего
-   этапа, а не весь список блока:** контракт написан на блок целиком, а строится
-   он очередями, и требовать с агента пункты четвёртой очереди на второй — это
-   возврат ни за что. Этап у пункта стоит в `docs/furca/blocks/<блок>.md`. Документы входят в определение
-   готовности, а не идут «потом отдельно».
-   **В коммитах блока по каждой задаче должно стоять, кем она сделана** —
-   исполнителем или самим агентом (строка `Executor: optio|self`). Читай её
-   командой из брифа блок-агента (`templates/block-agent-brief.md`): она ищет
-   строку в любом месте сообщения и печатает `<хеш> <optio|self|—>` по коммиту, а
-   не полагается на `%(trailers)` — git считает трейлерами только последний
-   абзац, и пустая строка перед `Co-Authored-By:` прятала отметку (#133, #153,
-   #173). `—` в выводе — нет отметки. Историю из-за пустой строки не переписывай.
-   Нет отметок — блок не принят: без них снова
-   станет невидно, пользуется ли система собственной ролью исполнителя. Перенеси
-   итог одной строкой в `progress.md` при закрытии блока: сколько задач ушло
-   исполнителю, сколько агент сделал сам.
-6. **Если диф блока трогает права, схему данных, вход или деньги — отдельный
-   разбор свежим взглядом, до приёмки.** Нужен он или нет, решает не глаз, а сам
-   диф:
+   Clone main to a temporary directory:
+   `git clone <путь к основной копии> <временный каталог>`.
+   A local clone copies files rather than using the network. Use it also for
+   the code-removal negative check. Required test databases stay in the remote
+   acceptance stand when `stand_host` is set, reached by forwarding; never
+   start a local database even once.
+
+   **Green worktree/red clone means not accepted**: something needed is missing
+   from git. Commit safe `.env.example` names/placeholders, not secrets.
+   Manually assembled build/cache/data state must be reproducible through the
+   canonical command; clone execution catches this better than visual rules.
+
+   **Use the declared command**, located in `docs/furca/plan.md` Quality checks,
+   not a session-specific substitute diverging from CI/hooks. Existing but red
+   command → not accepted. No command in an older project → create `chores`,
+   perform a temporary equivalent run, and explicitly log the missing entry point;
+   do not let a one-off command replace durable project work.
+
+   Run applicable declared static checks too: red lint, boundaries, dead code,
+   or coverage means not accepted. Missing/empty Quality checks is a preparation
+   defect: create `chores`, invoke `admissio`, install checks before the next block.
+   Delegate thousand-line logs to `lector` (`subagent_type: lector`) for failure lines.
+
+   **Read the machine report from your own run**, not just exit code 0, which
+   also represents zero executed tests. Reconcile executed, skipped, and
+   contract-required checks using the declared report format/path.
+   Reject unexplained skips, unexplained shrinkage against comparable previous
+   acceptance, and contract criteria without an executed check. Conditional
+   registration (`if (!DATABASE_URL) return`) can remove tests entirely;
+   environment skips can be ignored; nonfailing assertions can count as execution.
+
+   **Coverage floor is relative**, not below the previous comparable acceptance.
+   Absolute constitutional targets alone do not reject blocks (28.08.2026,
+   61 defects; absolute floors caught none and encouraged assertion-free tests).
+   Record executed/skipped/coverage in **one line after the product result**,
+   not separate reports for three redundant shrinkage mechanisms.
+
+   For legacy projects without prior numbers, establish and label the baseline;
+   do not apply prior-count/coverage comparisons. If no machine report is declared,
+   create `chores`, accept this run by exit code, and explicitly log that
+   composition was unverified. As with launch markers, new policy is not retroactive.
+
+   **Schema changes require migrations on an empty database**, not one already
+   migrated: only a fresh application exposes divergent schema heads.
+4. **Actually exercise the main `spec.md` scenario**: endpoint, page, or bot command.
+   Green tests and a working product are different claims.
+
+   **Prove the gate with corruption.** Break the relevant code, verify red, then
+   restore a pre-corruption file copy. A green gate may execute another checkout
+   through symlinks, built artifacts instead of source, or the wrong interpreter
+   while producing plausible numbers. Exit codes cannot reveal that mismatch.
+
+   **Require executable provider/consumer contract checks** for contracts touched:
+   consumer calls what is declared; provider supplies it. Missing → not accepted.
+   Sole legacy exception: no contract checks exist anywhere yet; create
+   `chores` and log the introduction instead of returning this block. Parallel
+   agents otherwise discover mismatches only after merging somebody else's work.
+
+   **Screen changes require reference comparison** against `docs/furca/design/`.
+   Use `norma` (`subagent_type: "norma"`, own role model) with reference module,
+   live page or block screenshot paths, and empty/loading/error/forbidden states.
+   It returns text discrepancies. Do not read screenshots yourself: 30–180 thousand
+   tokens persist and reread each turn; 40 reads consumed 20% of block-agent spending.
+   A hook restriction does not waive comparison. Match actual screens, not vague
+   resemblance. Differences become graph tasks or owner questions; never silently accept.
+   No reference for existing screens → preparation `chores`; reconcile under
+   ordo's Late design reference before the next screen block.
+
+   Also exercise affected spec scenarios as a user, including failures and
+   authorization (step 6.1). This is partial reconciliation, not the final full
+   pass. Fresh review found 49% of measured defects versus zero from block units.
+   A discrepancy means a `tasks.md` task and an unclosed block, not acceptance with a caveat.
+
+   **Clean your smoke environment and verify the port is free.**
+   `pkill -f "node src/server.js"` misses a command with intervening flags;
+   `kill %1` may kill npm but leave node. First stop your compose stand
+   `docker compose -p <проект>-accept down -v`, or remotely
+   `ssh <stand_host> "docker compose -p <проект>-accept down -v"`.
+   Close your forwarding; remote
+   `ssh <stand_host> "docker compose ls -a --filter name=<проект>-accept"`
+   must show only the header. Then inspect and stop only the owned app listener:
+   `lsof -nP -iTCP:<порт> -sTCP:LISTEN -t`, and recheck the port.
+
+   **Never kill a database-port listener or any process you did not launch.**
+   `com.docker.backend`/`docker-proxy` may own that port; killing it stops the
+   Docker daemon and every container. On 17.09.2026 this caused seven minutes'
+   downtime for two unrelated projects. Inspect `ps` before killing.
+   Remove smoke-created rows from shared databases and restore demo data with the
+   canonical seed, just as required of agents.
+5. **Verify block docs**: `docs/furca/blocks/<блок>.md` matches reality,
+   `progress.md` has updates, `CHANGELOG.md` is current. Otherwise return.
+   Check **this stage's DoD**, not later stages in a whole-block contract.
+   Stage labels live in the block file; documentation is part of completion.
+
+   Every task commit must say `Executor: optio|self`. Use the brief's command
+   (`templates/block-agent-brief.md`), scanning anywhere in the message and
+   emitting `<хеш> <optio|self|—>`, not `%(trailers)`: a blank before
+   `Co-Authored-By:` hid markers (#133, #153, #173). — means missing.
+   Do not rewrite history over a blank line. Missing attribution → not accepted;
+   otherwise executor-role use becomes invisible. At block close, log executor/self
+   task totals in one line.
+6. **Rights/schema/authentication/money changes need independent review before acceptance.**
+   Use the diff, not intuition, to decide:
 
    ```bash
    git diff <основная ветка>...HEAD --right-only --name-only | grep -Ei 'migrat|schema|policy|rls|auth|login|session|payment|billing'
    git diff <основная ветка>...HEAD --right-only | grep -Ei 'create policy|grant |revoke |alter role|password|token|jwt|secret'
    ```
 
-   Пусто в обеих — шаг пропускается. Что-то нашлось — разбор ведёт агент,
-   **который этот блок не строил**: у автора замысел стоит перед глазами и
-   заслоняет то, что получилось. Есть в системе специализированный тип агента по
-   теме (по базам, по безопасности, по молчаливым сбоям) — запусти его; имена
-   здесь не зашиты, потому что это агенты владельца, и у другого их может не
-   быть. Нет такого — разбирай сам, по тому же перечню:
+   Both empty → skip. Any result → a reviewer who **did not build the block**.
+   Prefer an available owner specialist for database/security/silent failures;
+   names are not hardcoded because installations differ. Otherwise review yourself:
+   - What can each role **write**, not only read? Read restrictions alone allow inserts.
+   - PostgreSQL permissive policies combine with **OR**; added permissive policies
+     do not narrow access. Use `as restrictive` when restriction is intended.
+   - Can a member elevate rights by modifying their role/membership?
+   - Are approved/closed records protected by status **in policy**, not only code convention?
+   - Do aggregates/totals reveal hidden data?
 
-   - что каждая роль может **записать**, а не только прочитать: ограничение на
-     чтение без такого же на запись обходится вставкой;
-   - как политики комбинируются: в PostgreSQL разрешающие политики объединяются
-     через **ИЛИ**, поэтому «сужающая» политика, добавленная разрешающей, не
-     сужает ничего — нужна `as restrictive`;
-   - может ли участник поднять себе права, изменив собственную роль или членство;
-   - защищено ли уже утверждённое или закрытое от правки — статусом **в самой
-     политике**, а не соглашением в коде;
-   - не течёт ли скрытое через агрегаты и итоги.
-
-   Это не предположение: проверено 08.08.2026 на настоящем дифе живого проекта
-   (коммит `10219f5`) — специализированный ревьюер по одному дифу нашёл все пункты
-   выше, включая комбинирование политик через ИЛИ. Ту же стройку этот дефект
-   прошёл насквозь и всплыл только на сверке со спекой, то есть после приёмки.
-
-   Результат — строкой в `progress.md`: чем разбирали, что нашли, что исправлено
-   до приёмки. Найденное чинится **до** того, как блок принят.
-
-7. **Проверь, что агент убрался:** порт свободен, в общей базе нет его
-   смоук-данных, демо-данные на эталонных значениях. Не убрался — доделывай не ты:
-   это пункт его задания, и следующий агент иначе будет разбираться с чужим мусором,
-   как уже было на обкатке.
-8. **Закрой задачи**: статус `done` в `tasks.md`, запись в журнал, и закрой
-   соответствующие задачи в GitHub Issues, если они там есть.
-   Перед изменением/закрытием issue по ссылке из графа проверь именно эти строки:
+   On 08.08.2026 an independent diff reviewer found all of these in live commit
+   `10219f5`; the original build found them only at later spec reconciliation.
+   Log reviewer/method, findings, and repairs; fix **before** accepting.
+7. **Verify agent cleanup**: free port, no shared smoke rows, canonical demo data.
+   Return unfinished cleanup to the agent rather than doing its assigned work.
+8. **Close tasks** as `done`, log, and close corresponding GitHub Issues if present.
+   First verify exactly the rows whose tracker links will be used:
 
    ```bash
    python3 <forge_home>/templates/state/check-tracker-issues.py <путь к проекту> --repo <owner/tracker> --tasks T001,T002
    ```
 
-   Tracker и project-label берутся из `.furca/tracker.json` по единому контракту
-   `<forge_home>/templates/state/tracker-routing.md`; `--repo` лишь проверяет совпадение.
-   Подставь фактический трекер и id принимаемых задач. Только код 0 и
-   `status: verified` разрешают использовать привязку; `unconfirmed` оставляет
-   операцию с трекером незавершённой, не мешая независимой работе над продуктом.
-9. Посмотри, какие блоки открылись по графу, и **запусти их в этом же ходу**
-   (шаг 2). Между «блок принят» и «следующий запущен» ход владельцу не отдаётся:
-   именно здесь стройка и вставала раз за разом. Написать «беру следующую волну» и
-   закончить сообщение — это **не** взять волну; работа начинается с запуска
-   агента, а не с намерения его запустить. Сторож непрерывности подстрахует, но
-   подстраховка не план: она вернёт тебя к работе ценой лишнего хода, а не сделает
-   её вместо тебя.
+   `.furca/tracker.json` scopes tracker/label under
+   `<forge_home>/templates/state/tracker-routing.md`; `--repo` only verifies agreement.
+   Use the actual tracker and accepted task IDs. Only exit 0/`status: verified`
+   authorizes link use. `unconfirmed` leaves tracker work incomplete without
+   blocking independent product work.
+9. Find newly ready blocks and **launch in this same turn** (step 2).
+   Do not yield between accepted and next launched. Intention alone is not a
+   launch; continuity only recovers the mistake at the cost of another turn.
 
-Красный пункт — блок не принят. Возврат агенту с конкретным списком, что именно
-не сошлось; статус задач блока при этом не становится `done`.
+A failed item means not accepted. Return a concrete discrepancy list; do not mark
+the block's tasks done.
 
-### Доделка диспетчером вместо возврата
+### Dispatcher completion instead of return
 
-Блок сдан с честной оговоркой о недоделанном, и возврат агенту дороже самой
-работы — доделывай сам, это штатный путь, а не нарушение. Условия: работа мелкая
-(минуты, не часы), она не меняет контракт блока и не требует его картины целиком.
-Всё остальное возвращается агенту.
+If the block honestly discloses a tiny unfinished item, completing it yourself is
+normal when returning costs more: minutes, not hours; unchanged block contract;
+no need for the full block context. Return everything else.
 
-Обязательное перед тем, как начать: пункт 0 приёмки — **файл не должен быть занят
-живым исполнителем**. И запись в журнал о том, что доделал диспетчер, а не блок:
-иначе в журнале блок выглядит закрытым агентом, а в истории git стоит чужой
-коммит.
+First ensure no live executor owns the file. Log dispatcher completion explicitly
+so block attribution agrees with git history.
 
-## Шаг 4 — вопросы владельцу
+## Step 4 — owner questions
 
-Развилка, которую нельзя закрыть разумным дефолтом, становится вопросом:
+A choice without a reasonable default becomes a question:
 
-1. **Записать `Qnnn` в `questions.md` и отправить его владельцу — это ОДНО
-   действие, а не два подряд.** Записал со статусом `open`, перечислил в колонке
-   «блокирует» только те задачи, которые реально ждут ответа, — и тут же отправил
-   по протоколу `<forge_home>/templates/telegram-protocol.md`: пачкой с другими
-   накопившимися, с вариантами и рекомендацией. Один вопрос отправляется один раз.
-
-   Разделять эти два шага нельзя, и вот почему: записанный, но не отправленный
-   вопрос выглядит для следующей сессии точно так же, как заданный, — статус
-   `open` у обоих. Владелец при этом ждать не может, потому что не знает, что его
-   спросили. На прогоне 13.08.2026 так и вышло: вопрос лежал в файле сутки, пока
-   владелец сам не спросил, почему нет ответа.
-
-   Отметь факт отправки в самой строке вопроса (например «отправлен ГГГГ-ММ-ДД»).
-   Без пометки «вопрос есть» и «вопрос задан» неразличимы, и следующая сессия
-   либо задаст его второй раз, либо будет ждать ответа, которого никто не обещал.
-2. Задачи из этого списка получают статус `blocked:Qnnn`. Остальная стройка
-   продолжается — это главное правило: вопрос стопорит свои задачи, а не всё.
-3. **Забирай входящие канала регулярно, а не когда вспомнишь.** Ответы владельца
-   не приходят в сессию сами: канал лежит и ждёт, пока его спросят. Спрашивай
-   **по завершении каждой своей задачи** — приёмки блока, записи в журнал,
-   возврата к файлам состояния. Раньше здесь стояли только приёмка блока и
-   возврат к состоянию, и этого не хватило: пока идёт блок, ни того ни другого не
-   случается, и на прогоне meridius 17.09.2026 ответ владельца пролежал в канале
-   2.5 часа (#118).
-
-   **Сторож непрерывности подстрахует, но не заменит.** Он сам спрашивает канал и
-   удерживает ход, если ответы лежат неразобранными, — один раз на набор ответов
-   и не чаще раза в минуту. Это страховка от забывчивости, а не повод не
-   спрашивать: удержание стоит владельцу лишнего хода, и дешевле забрать ответ
-   самому в той точке, где ты и так остановился.
-
-   Спрашивай **со своим именем проекта** — иначе заберёшь ответы соседней
-   стройки, а она их не дождётся:
+1. **Recording `Qnnn` and sending it are one action.** Create an `open` row,
+   list only genuinely dependent tasks, and send immediately under
+   `<forge_home>/templates/telegram-protocol.md`, batched with other pending
+   questions, options, and recommendation. Send each question once.
+   Otherwise an unsent open row looks identical to a sent one; the owner cannot
+   answer an unseen question. One sat for a day on 13.08.2026.
+   Mark sending in the row with its date so later sessions neither duplicate it
+   nor wait for an answer that was never requested.
+2. Mark dependent tasks `blocked:Qnnn`; continue all independent work.
+3. **Read channel inbox after every dispatcher task**: block acceptance, log
+   update, return to state. Merely checking at acceptance/state restoration was
+   insufficient: a meridius answer waited 2.5 hours on 17.09.2026 (#118).
+   Continuity can detect unprocessed answers once per batch, at most once a
+   minute; this is a safety net, not a replacement for cheaper timely reads.
+   **Scope by your project name**, or another build loses its answers:
 
    ```bash
    project="$(basename "$(git rev-parse --show-toplevel)")"
@@ -1228,301 +837,205 @@ new full-project documentation task for a small change.
      -d "{\"ids\":[<id>],\"project\":\"$project\"}"
    ```
 
-   Имя берётся ровно так же, как при отправке (`<forge_home>/templates/telegram-protocol.md`):
-   разное имя в `notify` и `inbox` — это молчаливая потеря ответа.
+   Derive project exactly as for notify
+   (`<forge_home>/templates/telegram-protocol.md`); differing notify/inbox
+   names silently lose answers.
+   `409` on ack means some answers belong to another project and remain
+   unacknowledged. Do not retry as a network error or treat them as yours.
+   Unaddressed non-reply messages are visible to all builds; if clearly about
+   another project, neither apply nor acknowledge them.
+   Timely reads are cheap; ignored owner instructions can waste days. An
+   instruction against showing a demo sat ten hours, another alert answer five days.
 
-   `409` на `ack` означает, что часть ответов адресована другому проекту: они не
-   помечены и остаются ждать своего адресата. Это не ошибка сети, повторять
-   запрос незачем — просто не считай эти ответы своими.
+   **Channel silence is not owner silence.** Empty response, disconnect,
+   timeout, or `503` means unknown whether answers exist. Never log it as an
+   unresponsive owner. Warn in terminal, log channel failure, continue under
+   channel-off behavior with file-backed questions. A container once stayed Up
+   through a seven-hour hang with answers untouched.
+   `GET /healthz` provides persisted `last_poll_ok_at`, `pending_answers`,
+   and `oldest_pending_sec` to distinguish polling health and backlog.
+4. Owner answer → `answered`, unblock its tasks, continue.
+5. Delegation → adopt the recommendation, record `кто: auto` in `decisions.md`,
+   mark the question `auto` with a decision link, unblock. The summary exposes it.
+6. A reasonable default requires no owner question: decide, log `кто: auto`,
+   continue. Owner attention is costly.
 
-   Безадресный ответ (владелец написал не реплаем) виден всем стройкам. Если он
-   явно про чужой проект — не применяй его и не помечай: оставь ждать.
+## Step 5 — when everything is blocked
 
-   Один запрос стоит копейки, а неразобранный ответ стоит дня работы не туда: на
-   прогоне 13.08.2026 указание владельца «демо никому не показываем» пролежало в
-   канале десять часов, а ответ на предыдущий алерт — пять дней. Совпало, что
-   диспетчер и так делал нужное; могло не совпасть.
-   **Канал не ответил — это отказ канала, а не молчание владельца.** Пустой
-   ответ, обрыв соединения, таймаут, `503` — любое из этого означает «я не знаю,
-   есть ли ответы», и записывать в журнал «владелец молчит» нельзя: это разные
-   состояния, и второе — повод ждать, а первое — повод чинить. Скажи об этом в
-   терминал, запиши в журнал отказ канала и продолжай стройку по правилу «канал
-   выключен» (вопросы копятся в файле). Проверено: канал завис на семь часов,
-   контейнер при этом был `Up`, а очередь ответов лежала нетронутой.
-   Живость канала видна в `GET /healthz`: `last_poll_ok_at` показывает, когда он
-   в последний раз получал обновления (поле переживает перезапуск процесса, оно
-   в базе), `pending_answers` и `oldest_pending_sec` — не застряли ли ответы.
-4. Ответ владельца → `answered` в `questions.md`, разблокируй задачи, продолжай.
-5. Ответ «решай сам» → прими рекомендацию, запиши решение в `decisions.md` с
-   `кто: auto`, поставь вопросу статус `auto` со ссылкой на решение,
-   разблокируй задачи. Владелец увидит это решение в сводке о ходе стройки, даже
-   если забыл про вопрос.
-6. Развилку, которую **можно** закрыть дефолтом, вопросом не делай: реши,
-   запиши в `decisions.md` с `кто: auto` и иди дальше. Вопрос владельцу — дорогая
-   операция, он платит за неё вниманием.
+Work any available task. If all await answers/dependencies, do useful work without
+conflicting with unfinished blocks: align docs with built behavior, fill meaningful
+test gaps in completed blocks, prepare isolated English demo data, or reconcile
+completed scenarios with the spec.
 
-## Шаг 5 — если всё встало
+When no useful work remains, log why, alert under the protocol, and **disable
+continuity**:
+`python3 <forge_home>/hooks/keep-building.py --stop .`.
+The build is **waiting, not complete**. Holding turns with nothing actionable
+wastes allowance; answers require another message, not an automatic wakeup.
+Resume with this same command and reenable mode before work.
 
-Пока есть хоть одна доступная задача — работай по ней. Если все задачи ждут
-ответов или зависимостей, не жди сложа руки: делай **всегда полезное**, что не
-конфликтует с незавершёнными блоками —
+Do not promise automatic resumption: the old pause wording described a mechanism
+that never existed. A supposedly complete build with unanswered questions falsely
+signals success.
 
-- привести документы в соответствие с уже построенным;
-- дописать тесты на непокрытые места готовых блоков;
-- собрать демонстрационные данные (на английском, изолированно от настоящих);
-- предварительная сверка со спекой по готовым частям.
+## Step 6 — reconcile with the spec
 
-Совсем нечего делать (всё заблокировано, полезное исчерпано) — запиши это в
-журнал, отправь владельцу алерт по протоколу и **выключи непрерывный режим**
-(`python3 <forge_home>/hooks/keep-building.py --stop .`), назвав в журнале
-причину. Стройка при этом **не завершена**: она ждёт ответа. Режим снимается
-потому, что удерживать ход, когда брать нечего, — значит жечь лимит запросов
-вхолостую; ответ владельца всё равно приходит сообщением, а не пробуждением.
-Продолжение — той же командой стройки, и первым делом она снова включает режим.
+**Two passes; the first does not wait for an empty graph.**
 
-Так это описано честно. Раньше здесь стояло «уйди в паузу с автоматическим
-возвратом» — механизма, который бы возвращал, в системе не существовало ни в
-каком виде, и фраза означала на деле «стой до владельца», создавая у него
-ожидание, что стройка очнётся сама.
+**After every wave**, exercise the affected end-to-end `spec.md` scenarios as
+a user and log results. Accepted blocks/green checks do not close a wave; a
+working complete capability does. If the scenario fails, finish it before the
+next wave. Finding it five waves later is dearer. On 17.09.2026 this check never
+ran in builds with 25 and 18 open tasks because acceptance kept growing the graph.
 
-Завершённая стройка с открытыми вопросами выглядит как успех, и это самая обидная
-из возможных ошибок.
+**Final reconciliation**, once no `todo`/`in_progress` remains, uses a fresh
+reviewer who did not build it. Check all MVP criteria, cross-block scenarios,
+and seams beyond step 3's block-local checks.
 
-## Шаг 6 — сверка со спекой
+1. Read `spec.md` and **exercise the product**, not its code. Include failures:
+   empty input, unavailable dependency, repeated request, cancelled operation;
+   **authorization**: another user's resources and unauthenticated access.
+   Of 61 missed defects across two runs, rights were 23% and checks incapable
+   of failure another 19%; happy paths cannot expose them.
+2. Each discrepancy becomes a `tasks.md` task linked to its spec criterion.
+3. Build through steps 2–3 and repeat.
+4. Log `[converge]` each iteration.
+5. Keep a `chores` task in the graph for the active reconciliation iteration,
+   not merely log prose. Otherwise a fresh state-first session sees all done
+   and silently skips an unfinished phase.
+6. Finish when an iteration finds no discrepancies; log that explicitly.
+   `converge_limit` is a ceiling, not a target: a clean second iteration needs
+   no third just because the limit is three.
+7. Never exceed `converge_limit`. If differences remain, report them, why they
+   remain, and proposed next steps; no silent extra work or false agreement.
 
-**Сверка идёт двумя тактами, и первый не ждёт опустошения графа.**
+## Step 7 — run the product
 
-**Такт первый — после каждой волны, по сценариям, которых волна касалась.** Волна
-закрыта не тогда, когда блоки приняты и прогон зелёный, а когда сквозной сценарий
-из `spec.md` работает у пользователя целиком: не «блок api готов», а «месяц
-считается в браузере». Пройди его сам, как пользователь, и запиши результат
-строкой в журнал — это и есть ответ на вопрос «что продукт получил за волну».
-Сценарий не проходится — волна не закрыта, и следующая не начинается: незакрытый
-сквозной сценарий дешевле доделать сейчас, чем найти его через пять волн на общей
-сверке. Причина, по которой такт добавлен: раньше сверка стояла за условием «граф
-пуст», а граф не пустеет никогда — приёмка блоков сама заводит новые задачи.
-Замерено 17.09.2026: в двух живых проектах на 25 и 18 открытых задач эта сверка не
-наступала ни разу за всю стройку.
+1. Use `test_platform`: `local` means this machine, a hostname means containers
+   there. If `local` conflicts with configured `stand_host`, do not start any
+   local stand: use the stand host for the product too and explicitly tell the
+   owner rather than discover the restriction through a guard refusal.
+2. Demo data is **English**, isolated from all real data; demo access needs no registration.
+3. **Actually open and exercise the main scenario.** Log this exact compatibility
+   marker, which missio searches to prove the product has worked:
 
-**Такт второй — общая сверка, когда задач в `todo` и `in_progress` не осталось:**
-**свежий взгляд** сверяет построенное со спекой целиком. Частичную сверку по сценариям блока приёмка уже
-делала (шаг 3, пункт 4) — здесь проверяется то, чего не видно поблочно: сквозные
-сценарии через несколько блоков, критерии готовности MVP, расхождения на стыках. «Свежий» значит агент, который не строил это сам, — тот,
-кто строил, уже уверен, что всё сделано.
+   `YYYY-MM-DD HH:MM [dispatcher] Продукт запущен и проверен на тестовой площадке <площадка>: <что именно проверено>`
 
-1. Он читает `spec.md` и **щупает продукт**, а не читает код: проходит сценарии
-   и критерии готовности как пользователь.
-   **Проходит не только счастливый путь.** Обязательно: пути отказа (пустой ввод,
-   недоступная зависимость, повторный запрос, отменённая операция) и **права** —
-   попробовать чужое от лица того, кому оно не принадлежит, и неавторизованного.
-   Причина в замере: из 61 дефекта, прорвавшегося мимо тестов на двух прогонах,
-   права дали 23%, а «проверка, которая не могла упасть» — ещё 19%. Это самая
-   крупная доля, и счастливый путь её не видит по определению.
-2. Каждое расхождение — новая задача в `tasks.md` с ссылкой на пункт спеки.
-3. Задачи строятся обычным циклом (шаги 2–3), затем сверка повторяется.
-4. Запись `[converge]` в журнал на каждой итерации.
-5. **Фаза сверки обязана быть видна в `tasks.md`, а не только прозой в журнале.**
-   Пока сверка не закончена, в графе задач висит задача `chores` вида «сверить
-   построенное со спекой, итерация N». Иначе сессия, которая читает граф как
-   источник правды — а именно так велено делать — увидит «все задачи done» и
-   **молча пропустит незакрытую фазу**. Проверено на практике: свежая сессия,
-   получившая только файлы, именно так и ошиблась бы.
-6. **Сверка закончена, когда итерация не нашла расхождений** — и это тоже
-   записывается в журнал явной строкой, чтобы следующая сессия не гадала.
-   `converge_limit` — **потолок, а не норма**: если вторая итерация чистая, третья
-   не нужна. Не путать «лимит 3» с «надо сделать 3».
-7. **Больше `converge_limit` итераций не делать.** Достигнут лимит, а расхождения
-   остались — честный отчёт: что расходится, почему не сошлось, что предлагается.
-   Не «доделать тихо» и не сделать вид, что сошлось.
+   Do not freely paraphrase its machine-recognized portion.
+4. Record product state once in one canonical log entry: currently running or
+   stopped, address, and **exact restart command**. A successor should read
+   documents, not reconstruct state from other transcripts/ps. Stop an unneeded
+   instance, but explicitly say it is stopped.
+5. **Inventory resources outside git**: working/test databases, processes,
+   ports, worktrees, installed dependencies, containers, external resources.
+   One row each with discovery command, such as `psql -l`,
+   `lsof -nP -iTCP:<порт> -sTCP:LISTEN`, `git worktree list`.
+   Deleting a project directory does not remove this footprint; it otherwise
+   resurfaces as unexplained ports/databases. For an intake-marked disposable
+   trial, clean it yourself and record what was removed.
+5a. **Show human-visible changes to the owner**: new/renamed screens, wording,
+   or workflow changes, not every accepted block. Batch block-agent browser
+   screenshots in one `show` message with one sentence describing the change.
+   Continue without waiting; collect replies with later inbox reads.
+   Of 61 defects, 13% concerned confusing onboarding, duplicate buttons, lost
+   hints, or drifting locales missed by tests/spec checks. Showing the owner
+   early catches what only people can judge.
+6. Send readiness under the protocol: link, demo access, reconciliation outcome,
+   known discrepancies.
 
-## Шаг 7 — запуск продукта
+## Step 8 — run retrospective
 
-1. Площадка — `test_platform` из настроек: `local` — эта машина; имя хоста —
-   разворачивать там (контейнерами), а не на машине владельца. `local` при
-   заданном `stand_host` означает, что стенды на этой машине не поднимаются
-   вовсе, — тогда продукт тоже встаёт на площадку стендов, и это одной строкой
-   говорится владельцу, а не выясняется отказом сторожа машины.
-2. Демонстрационные данные — **на английском** и изолированно от любых настоящих
-   данных; вход в демо не требует регистрации.
-3. **Проверь фактически**: открыть продукт, пройти главный сценарий, получить
-   ответ. Запись в журнал делай **этой канонической строкой**, дословно:
-   `YYYY-MM-DD HH:MM [dispatcher] Продукт запущен и проверен на тестовой площадке
-   <площадка>: <что именно проверено>`. Дословно — потому что эту строку ищет
-   команда раскатки, чтобы убедиться, что продукт хоть раз работал; вольная
-   формулировка заставит её гадать.
-4. **Запиши, в каком виде продукт остался** — одной записью в журнал, в одном
-   месте: запущен он сейчас или нет, по какому адресу, и **какой командой поднять
-   заново**. Без этого следующая сессия собирает картину из обрывков чужих
-   журналов и `ps`, то есть выясняет состояние продукта проверкой окружения вместо
-   чтения документов. Оставлять продукт запущенным без надобности не нужно —
-   но тогда так и напиши, что он остановлен, а не молчи.
-5. **Запиши инвентарь следа вне репозитория.** У стройки остаётся то, чего нет в
-   git и о чём иначе никто не узнает: базы данных (рабочая и тестовая), поднятые
-   процессы и занятые порты, рабочие копии репозитория, установленные зависимости,
-   контейнеры, внешние ресурсы. Каждый — строкой, с командой, которой его найти
-   (`psql -l`, `lsof -nP -iTCP:<порт> -sTCP:LISTEN`, `git worktree list`).
-   Причина конкретная: **удаление каталога проекта этот след не убирает.** Через
-   месяц никто не помнит, что за прогоном стоит база; на машине разработчика такие
-   следы накапливаются молча и всплывают как занятый неизвестно кем порт или
-   необъяснимая база рядом с рабочими.
-   Если прогон **служебный** (продукт выбрасывается — так помечено в анкете),
-   диспетчер убирает след сам и пишет, что именно убрал.
-5а. **Блок изменил то, что видит человек — покажи это владельцу.** Повод именно
-   такой: новый или переименованный экран, изменённый текст для человека, другой
-   порядок работы. Не на каждый принятый блок — иначе показы превращаются в поток,
-   который перестают открывать.
+Readiness notification is not the final step. Identify system-level obstacles and
+turn each into system backlog work so future projects avoid the same intake gaps.
 
-   Скриншоты берёт блок-агент, когда проверяет страницу в живом браузере (это уже
-   в брифе); ты складываешь их в одно сообщение типа `show` с одной фразой о том,
-   что появилось, и **копишь показы пачкой**, как вопросы. Отправил — иди дальше:
-   показ **не блокирует стройку**, ответ подхватится на следующей приёмке вместе с
-   остальными входящими.
-
-   Зачем это вообще: замер 61 дефекта дал класс в 13%, который не ловит ни тест,
-   ни сверка со спекой, — непонятный онбординг, два ряда одинаковых кнопок,
-   пропавшая подсказка, разошедшиеся с продуктом локали. Такое видно и только
-   видно, поэтому единственный работающий механизм — показать человеку, пока
-   правка стоит дёшево.
-6. Отправь владельцу сообщение о готовности по протоколу: ссылка, демо-вход,
-   итог сверки со спекой, известные расхождения.
-
-## Шаг 8 — ретро прогона
-
-Стройка не заканчивается сообщением о готовности. Последнее, что делает диспетчер
-— разбирает, что мешало **самой системе**, и превращает каждый пункт в задачу её
-беклога. Без этого шага следующий проект встретит те же грабли: те же непонятные
-вопросы анкеты и те же тупики, потому что о них никто не узнал.
-
-1. Заполни ретро по `<forge_home>/templates/retro.md` и положи его в
-   `docs/furca/retro.md` этого проекта. Правила заполнения — в шапке шаблона.
-2. **Пиши по фактам прогона, а не по памяти:** `progress.md` (где стояло и
-   почему), `questions.md` (какие вопросы пришлось задать и какие оказались
-   лишними), `decisions.md` (что решено без владельца), возвраты блоков на
-   доработку из шага 3. Ретро «в целом всё прошло хорошо» — не результат.
-3. Это ретро **о системе, а не о продукте.** Несошедшиеся расхождения со спекой
-   остаются задачами в `tasks.md` проекта (шаг 6) и сюда не переезжают.
-4. **Определи трекер системы по тому же контракту**, что и трекер продукта:
-   `<forge_home>/templates/state/tracker-routing.md`. Для системного ретро передай
-   путь канонического source checkout (`forge_home` для Claude; поле `source`
-   в `$CODEX_HOME/furca/installation.json` для Codex, не runtime bundle): его `.furca/tracker.json` задаёт repository/tracker/project-label.
-   Remote помогает сверить продукт, но не выбирает место публикации. PUBLIC →
-   согласованный приватный backlog с меткой системы; PRIVATE → собственный repo.
-   Нет конфигурации или подтверждённой visibility — пункт 6, без публикации.
-5. Сначала прочитай существующие задачи системы:
+1. Fill `<forge_home>/templates/retro.md` into `docs/furca/retro.md`,
+   following its header.
+2. Use facts from `progress.md`, `questions.md`, `decisions.md`, and acceptance
+   returns: stalls, unnecessary questions, autonomous decisions. Generic praise
+   is not a retrospective.
+3. This concerns the **system**, not the product; unresolved spec differences
+   remain project `tasks.md` work (step 6).
+4. Resolve the system tracker under
+   `<forge_home>/templates/state/tracker-routing.md`. Pass canonical source
+   checkout: Claude `forge_home`; Codex `source` from
+   `$CODEX_HOME/furca/installation.json`, not the runtime bundle.
+   Its `.furca/tracker.json` defines repository/tracker/project-label.
+   Remote verifies identity, not publication destination. PUBLIC → agreed private
+   backlog/system label; PRIVATE → own repository. Missing config or confirmed
+   visibility → step 6 without publication.
+5. Read existing system tasks first:
    `python3 <forge_home>/templates/state/tracker.py <source checkout> list`.
-   На каждый отсутствующий пункт ретро создай задачу через тот же helper:
+   Create missing retrospective items through
    `python3 <forge_home>/templates/state/tracker.py <source checkout> create --title "<заголовок>" --body-file <файл>`.
-   Он передаёт явные `--repo` и project-label. Заголовок, состав и тон — по
-   `<forge_home>/templates/issue-style.md`. Дубликаты не создавать; ссылку на
-   существующую или созданную задачу впиши в таблицу ретро.
-6. `gh` недоступен, не авторизован, или адрес репозитория системы определить не
-   удалось — ретро всё равно записывается в файл, а
-   владельцу говорится прямо: задачи не заведены, вот они списком. Молча
-   проглотить пункты нельзя, иначе разбор прогона исчезнет вместе с сессией.
-7. **Выключи непрерывный режим**: `python3 <forge_home>/hooks/keep-building.py
-   --stop .`. Прогон закончен, держать ход больше не за чем, а забытый маркер
-   будет удерживать первую же следующую сессию в этом проекте, пока не сработает
-   защита по возрасту.
-8. Запись в журнал `[dispatcher]` о ретро + коммит. После этого прогон считается
-   завершённым.
+   The helper supplies explicit `--repo` and project label. Follow
+   `<forge_home>/templates/issue-style.md` for titles/content/tone; avoid duplicates,
+   link existing/new issues in the retrospective table.
+6. Missing/unauthorized `gh` or unresolved system repository: save the retrospective
+   anyway, tell the owner issues were not created, and list them. Do not silently lose them.
+7. **Disable continuity**:
+   `python3 <forge_home>/hooks/keep-building.py --stop .`.
+   Finished work no longer needs held turns; forgotten markers trap later sessions
+   until age protection releases.
+8. Log retrospective under `[dispatcher]` and commit; only then is the run complete.
 
-## Живучесть
+## Resilience
 
-- **Упёрлись в лимит запросов:** это штатный конец захода, а не авария — волна
-  идёт до отказа сознательно (решение владельца 25.09.2026). Порядок: сначала
-  закоммить и запушить всё, что записано, потом запись в журнал, потом
-  **выключи непрерывный режим** (`--stop`) и предупреди владельца алертом. Режим
-  снимается обязательно: сторож удерживает ход, пока в графе есть работа, и на
-  исчерпанном лимите это добивает остаток впустую.
-  **Статусы задач живых агентов не трогай.** `in_progress → todo` возвращается
-  только для того, что бросил ты сам: если рядом работает блок-агент, возврат
-  отдаёт его задачу следующей сессии, и она делает второй раз то, что делается
-  прямо сейчас. Обойти лимит не пытайся — ни сменой модели, ни повтором.
-- **Сторож непрерывности отпустил ход сам** (в его причине — «стройка не
-  двигалась несколько ходов подряд»): это не сбой сторожа, а сигнал, что ты
-  несколько ходов ничего не менял в состоянии. Разберись, что тебя держит, и
-  запиши это в журнал — молча продолжать по кругу нельзя.
-- **Сессия упала или контекст сжался:** ничего не потеряно. Запуск этой же
-  команды прочитает файлы состояния и продолжит (шаг 1). Именно поэтому статусы
-  и журнал обновляются немедленно, а не в конце.
-- **После компакта картина восстанавливается по файлам, а не по памяти.** Компакт
-  оставляет пересказ, и пересказ выглядит как знание: в нём «блок принят» без
-  номеров закрытых задач, «остались правки» без того, какие. Прочитай `tasks.md`,
-  хвост `progress.md`, `questions.md` и `decisions.md` заново (шаг 1) — и только
-  потом действуй. Сторож непрерывности удерживает ход один раз незадолго до
-  порога компакта именно ради того, чтобы к этому моменту в файлах лежало всё
-  добытое; если такое удержание пришло — запиши состояние сразу, не откладывая на
-  «допишу после этой проверки».
-- **Задача упала:** статус `failed`, причина в журнал, блок стоит. Не
-  переписывай задачу молча в `todo` — упавшая задача должна быть видна владельцу
-  в сводке.
-- **Причина в журнале — только проверенная.** Не установил — так и пиши
-  «причина неизвестна», а не правдоподобную версию. Однажды записанная догадка
-  живёт как факт: следующая сессия читает журнал и не знает, что это была
-  версия. Проверено: два агента встали одновременно, диспетчер записал «сбой
-  инфраструктуры», а владелец просто закрыл ноутбук — ложный диагноз пролежал в
-  журнале до тех пор, пока владелец не сказал сам.
-- **Встали несколько агентов сразу и без единого коммита — первым делом проверь
-  сон машины**, а не пиши причину. Признаки: разрыв в системном журнале, аптайм,
-  `pmset -g log | grep -i sleep` на macOS. Одновременность и пустые рабочие копии
-  — это почерк среды, а не совпавших сбоев: три агента подряд гибли так на одной
-  фазе исследования.
-- **Обрыв по сну машины не тратит попытку перезапуска.** Правило про одну попытку
-  написано под агента, который отработал и вернул негодный результат. Сон — отказ
-  среды: повторяй, а не списывай попытку, и включи защиту (шаг 1, пункт 7),
-  прежде чем повторять.
-- **Оборвавшегося агента дешевле догнать, чем перезапустить.** Он сохраняет свой
-  контекст и уже написанный файл: сообщение «продолжай с того места, файл на
-  диске, допиши недостающее» стоит дешевле нового поиска с нуля. Проверено на
-  фазе исследования: агенты успели записать 120 и 86 строк до обрыва — это
-  работа, которую перезапуск выбросил бы.
-- **Блок-агент умер, не сдав блок** (ошибка связи, перегрузка, лимит). Это **не**
-  провал задачи: `failed` не ставится, потому что задача не проверялась. Порядок:
-  1. **Спаси уцелевшее.** Зайди в его рабочую копию и посмотри три вещи: его
-     коммиты, журнал в его `blocks/<блок>.md` и **незакоммиченные** файлы.
-     Прогони тесты на том, что уцелело; всё зелёное — закоммить сам, с пометкой,
-     что работа спасена после падения агента. Без этого следующая попытка начнёт с
-     нуля то, что уже сделано.
-  2. **Проверь спасённое, а не поверь ему.** Агент мог не успеть прогнать то, что
-     написал: команды из `package.json` и прочие точки входа запусти сам. Скрипт,
-     который никто не запускал, обычно не работает.
-  3. **Перезапусти агента как продолжение, а не как начало.** В задании прямо
-     перечисли, что уже сделано и принято, и что переделывать не нужно; передай
-     найденные дефекты списком.
-  4. Каждый шаг — записью в журнал: по нему видно, что стройка не потеряла работу,
-     а не «просто как-то продолжилась».
-- **Оборвалась вся волна разом — это лимит, а не совпадение сбоев.** Признак:
-  агенты умерли одновременно, в последних репликах у всех «сейчас проверю»,
-  «сейчас смоук», «сейчас пишу гайд». Так и выглядит исчерпание общего окна:
-  четверо жгут его вчетверо быстрее одного и умирают вместе, а теряется при этом
-  именно проверка — её каждый делает последней, поэтому блок оказывается «не
-  принят», даже когда код готов.
-  1. **Спасай копии по очереди** тем же порядком, что для одного агента, начиная
-     с той, где больше несохранённого.
-  2. **Не перезапускай волну сразу.** Остаток окна тот же, и она оборвётся так
-     же. Сузить её за тебя некому — механизм ширины снят, выбор «ждать сброса
-     окна или идти по одному блоку» твой, и он записывается в журнал, а не
-     остаётся в голове.
-  3. **Запиши, что заход кончился отказом по лимиту, и время, когда это
-     случилось.** Проценты из `--check` в журнал не переписывай как факт: это
-     справка неизвестной давности от неизвестной учётки. Факт — сам отказ.
-- **Коммить мелко и часто**, отдельно по блокам. Крупный коммит в конце — это
-  потерянная работа при падении.
-- **Коммить перечислением путей.** `git add <файл> <файл>` — всегда; `git add -A`,
-  `git add .`, `git commit -a` не использует никто: ни диспетчер, ни блок-агент, ни
-  исполнитель. В рабочем дереве лежит не только твоя работа — параллельная сессия
-  владельца, данные, положенные рядом для сверки, недописанные файлы соседнего
-  агента. Сплошной `add` забирает их молча, и сообщение коммита перестаёт описывать
-  коммит. Измерено на живых прогонах дважды: посторонний документ уехал в задачу про
-  защиту от подделки запросов, а каталог переводов — в промежуточном состоянии под
-  сообщением про правку стилей. Отдельный риск — данные: файл с персональными
-  данными кладут в рабочую папку штатно, для сверки, и сплошной `add` заберёт его
-  без единого вопроса, а вычищать придётся из истории.
-- **Перед `commit` сверь состав индекса** со списком файлов задачи:
-  `git diff --cached --name-only`. Лишний путь — разобраться, откуда он взялся, а не
-  коммитить. Эта же сверка ловит промах путём.
-- **После порчи восстанавливай копией, а не git.** Проверка порчей — штатный шаг
-  приёмки, но `git checkout -- <файл>`, `git restore`, `git stash`, `git clean`
-  возвращают файл к последнему коммиту вместе с чужими незакоммиченными правками,
-  которые в нём оказались. Снимай копию файла в свою временную папку до порчи и
-  возвращай копией.
+- **Allowance failure** is an expected run boundary (25.09.2026), not an incident:
+  commit/push written work first, log it, **disable continuity** (`--stop`),
+  and alert the owner. Otherwise the guard burns the exhausted allowance.
+  Do not reset live agents' tasks. `in_progress → todo` applies only to work
+  you abandoned; resetting a live neighbor duplicates it next session.
+  Never evade allowance through model switching or repeated calls.
+- **Continuity released after several unchanged turns**: diagnose/log why no
+  progress occurred; do not continue an invisible loop.
+- **Session failure or compaction**: rerun to read state and continue. Immediate
+  status/log writes are what make this safe.
+- **After compaction, rebuild from files, not summary memory**:
+  `tasks.md`, `progress.md` tail, `questions.md`, `decisions.md` (step 1).
+  Summaries omit IDs and exact remaining work. If continuity holds a turn before
+  compaction, save everything obtained immediately, not after another check.
+- **Task failed**: mark `failed`, log cause, stop its block. Do not silently
+  reset it to todo; failures must remain visible.
+- **Log only proven causes.** Unknown is unknown, not a plausible guess that
+  future sessions treat as fact. Simultaneous agents were once labeled an
+  infrastructure failure when the owner had merely closed the laptop.
+- **Several agents stop together without commits**: first inspect sleep evidence,
+  uptime/log gaps, `pmset -g log | grep -i sleep` on macOS. Empty worktrees and
+  simultaneity indicate environment failure rather than coincidental defects.
+- **Sleep failure does not consume a substantive retry.** That allowance concerns
+  completed unusable results. Retry environment failures after enabling sleep
+  protection (step 1.9).
+- **Continue interrupted work rather than restart** when the runtime supports it:
+  saved context/files make finishing cheaper. Research agents had written 120/86
+  lines before interruption; restarting would discard them. Respect runtime-specific
+  continuation limits.
+- **A block agent dies before handoff** (connection, overload, allowance): do not
+  mark failed, because its task was not checked.
+  1. Rescue commits, `blocks/<блок>.md` state, and **uncommitted files**.
+     Run applicable checks; commit verified salvage with a neutral recovery note.
+  2. Verify salvage yourself, including `package.json` and other entry points.
+     Unexecuted scripts commonly fail.
+  3. Relaunch as a continuation: list completed/accepted work not to redo and
+     known defects.
+  4. Log each step so preserved work remains visible.
+- **An entire wave stops at once** near final checking/smoke/docs: investigate
+  shared allowance failure, not coincidental task failures. Parallel agents
+  consume it faster and often lose their last verification.
+  1. Rescue worktrees sequentially, most unsaved work first.
+  2. Do not immediately relaunch the same wave into the same exhausted window.
+     Choose waiting for reset or sequential blocks, respecting machine capacity,
+     and log the decision. The allowance-based width mechanism was removed.
+  3. Log actual refusal and time, not `--check` percentages from stale/unknown
+     accounts as facts.
+- **Commit small, often, and separately by block**; a final large commit loses work on failure.
+- **Stage named paths**: `git add <файл> <файл>`. Nobody uses `git add -A`,
+  `git add .`, or `git commit -a`: not dispatcher, block agent, or executor.
+  Other sessions, comparison data, and unfinished neighbor files share working
+  directories. Blanket staging silently captures them under misleading messages;
+  observed examples included an unrelated document in a CSRF task and unfinished
+  translations in a styling commit. Personal data would require history cleanup.
+- **Before committing, inspect `git diff --cached --name-only`** against ownership.
+  Investigate unexpected paths rather than commit them; this also catches wrong paths.
+- **Restore corruption checks from private pre-check copies**, never
+  `git checkout -- <файл>`, `git restore`, `git stash`, or `git clean`, which
+  discard concurrent uncommitted edits. Copy before corruption and restore that copy.

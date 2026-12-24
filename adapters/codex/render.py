@@ -21,14 +21,14 @@ def render(text, home, policy):
         text, count = re.subn(r"## Про модели —.*?(?=## Где живут копии блоков)", section, text, flags=re.S)
         if count != 1:
             raise ValueError("shared model-section boundaries changed; update the Codex renderer")
-    text = re.sub(r"Определение даёт \*\*Sonnet\*\*:.*?(?=- \*\*Блок с)",
-                  "В Codex обычный блок запускается ролью `artifex`. Для двух случаев ниже "
-                  "запускай нативную роль `artifex-hard`: её модель закреплена отдельно, "
-                  "поэтому эскалация не зависит от переопределения модели при запуске.\n\n", text, flags=re.S)
-    text = text.replace('— `model: "opus"`.', '— нативная роль `artifex-hard`.')
-    text = re.sub(r"Единственное, что перебивает всё это, — непустой `agent_models.block_agent`.*?(?=\n\n)",
-                  "В Codex модели меняются только в его `models.json` с повторной установкой. "
-                  "Непустой `agent_models` из профиля не поддерживается и должен быть снят явно.", text, flags=re.S)
+    text = re.sub(r"The definition supplies \*\*Sonnet\*\*:.*?(?=- \*\*A block with)",
+                  "In Codex, ordinary blocks use native role `artifex`. For both cases below, "
+                  "launch native role `artifex-hard`; its separate model assignment makes "
+                  "escalation independent of launch-time model overrides.\n\n", text, flags=re.S)
+    text = text.replace('next launch uses `model: "opus"`.', 'next launch uses native role `artifex-hard`.')
+    text = re.sub(r"A nonempty profile `agent_models.block_agent`.*?(?=\n\n)",
+                  "In Codex, change models only through its `models.json` and reinstall. "
+                  "Nonempty profile `agent_models` is unsupported and must be removed explicitly.", text, flags=re.S)
     text = text.replace("~/.claude/furca", str(home / "furca"))
     text = text.replace("~/.claude/agents", str(home / "agents"))
     text = text.replace("~/.claude/skills", str(home / "skills"))
@@ -36,12 +36,12 @@ def render(text, home, policy):
     text = text.replace("subagent_type:", "agent_type:")
     text = text.replace('model: "opus"', 'model: "' + policy["hard_model"] + '"')
     text = text.replace("<forge_home>/hooks/keep-building.py", "<forge_home>/adapters/codex/continuity.py")
-    text = text.replace("--start .  # включить для этого проекта", "--start . \"$CODEX_THREAD_ID\"  # включить для этой сессии")
+    text = text.replace("--start .  # enable for this project", "--start . \"$CODEX_THREAD_ID\"  # enable for this session")
     # This probe reads a different product's config; Codex telemetry is explicitly unknown.
-    text = re.sub(r"5а\. \*\*Проверь порог компакта.*?(?=\n6\. \*\*)",
-                  "5а. **Контекст Codex.** Точный порог компакта адаптеру неизвестен. "
-                  "Не читай настройки Claude и не обещай подготовку по его телеметрии. "
-                  "Сохраняй состояние по ходу; после компакта восстанавливай его из файлов.\n", text, flags=re.S)
+    text = re.sub(r"5a\. \*\*Check the compaction threshold.*?(?=\n6\. \*\*)",
+                  "5a. **Codex context.** The adapter cannot observe the exact compaction threshold. "
+                  "Do not read Claude settings or promise preparation from its telemetry. "
+                  "Persist state throughout; reconstruct from files after compaction.\n", text, flags=re.S)
     text = re.sub(r"Your model was chosen deliberately:.*?(?=You own the block)",
                   "Your model and effort come from the Codex role policy. "
                   "Hard blocks and escalation use its explicit hard_model, never an Anthropic alias. ",
@@ -60,7 +60,7 @@ def render(text, home, policy):
                   "completed after the worker returned.\n", text, flags=re.S)
     text = re.sub(r"^Co-Authored-By: Claude[^\n]*\n", "", text, flags=re.M)
     text = text.replace("SendMessage", "the native worker messaging tool")
-    text = text.replace("`Monitor` с until-циклом", "нативный инструмент ожидания по дескриптору процесса или агента")
+    text = re.sub(r"`Monitor`\s+with an until-loop", "the native process/agent waiting tool", text)
     text = re.sub(r"4\. \*\*The Telegram plugin in Codex must be OFF\*\*.*?in the settings does\.",
                   "4. **Do not start a Telegram listener in Codex.** Use the standing channel's "
                   "HTTP API. If a Telegram plugin is installed, disable its listener through "

@@ -1,38 +1,37 @@
-# Гейты качества: Python
+# Quality gates: Python
 
-Сверено 26.08.2026. Источники, версии и способ перепроверки —
+Checked 26.08.2026. Sources, versions, and recheck procedure:
 `docs/research/2026-08-26-quality-gates.md`.
 
-## Обязательный набор
+## Mandatory set
 
-| Роль | Команда | Чем |
+| Role | Command | Tool |
 |---|---|---|
-| Формат | `ruff format --check .` | Ruff, он же линтер — один инструмент вместо трёх |
-| Линт | `ruff check .` | наборы правил включаются явно в `pyproject.toml` |
-| Типы | `mypy --strict .` | на новом проекте `--strict` сразу; на готовой базе он неподъёмен |
-| Тесты и порог | `pytest --cov --cov-fail-under=N` | `pytest-cov`; порог по факту, округлённому вниз |
-| Мёртвый код | `vulture .` и `deptry .` | `vulture` — код, `deptry` — неиспользуемые и незаявленные зависимости |
-| Границы | `lint-imports` | `import-linter`, контракты в `.importlinter` или `pyproject.toml` |
+| Formatting | `ruff format --check .` | Ruff also handles lint: one tool instead of three |
+| Lint | `ruff check .` | explicitly enable rule sets in `pyproject.toml` |
+| Types | `mypy --strict .` | start new projects with `--strict`; difficult to retrofit wholesale |
+| Tests and floor | `pytest --cov --cov-fail-under=N` | `pytest-cov`; floor from measured coverage, rounded down |
+| Dead code | `vulture .` and `deptry .` | `vulture`: code; `deptry`: unused and undeclared dependencies |
+| Boundaries | `lint-imports` | `import-linter`; contracts in `.importlinter` or `pyproject.toml` |
 
-## Ловушки границ
+## Boundary pitfalls
 
-- `root_packages` — **список**, и одну строку `root_packages = myproject` парсер
-  разбирает посимвольно: падает с `Could not find package 'm' in your Python
-  path` ещё до проверки контрактов. Значение писать с новой строки с отступом
-  (как ниже) либо использовать `root_package` в единственном числе. Ловушка
-  тихая по последствиям: проект остаётся вообще без роли «границы модулей», а
-  выглядит так, будто контракты есть.
-- Импорт под `if TYPE_CHECKING:` — тоже нарушение (проверено: `exit=1` с
-  указанием звена и строки). Поведение верное — зависимость по типам означает,
-  что нижний слой знает форму верхнего, — но неочевидное. Выход не исключение в
-  конфиге, а `Protocol` в нижнем слое.
-- Обход через промежуточный модуль внутри слоя не помогает: цепочка
-  `core.mod -> core.utils -> api` ловится и печатается целиком.
+- `root_packages` is a **list**. A single-line `root_packages = myproject` is
+  parsed character by character, failing with `Could not find package 'm' in your Python path`
+  before checking contracts. Indent its value on a new line (below), or use
+  singular `root_package`. The consequence is silent: contracts appear to exist
+  but module boundaries are not checked.
+- Imports under `if TYPE_CHECKING:` also violate boundaries (verified:
+  `exit=1`, naming the link and line). This is correct but nonobvious: a type
+  dependency means the lower layer knows the upper layer's shape. Use a
+  `Protocol` in the lower layer, not a configuration exception.
+- An intermediate module in the same layer does not bypass checks:
+  `core.mod -> core.utils -> api` is caught and printed in full.
 
-## Границы из графа блоков
+## Boundaries from the block graph
 
-`import-linter` описывает контракты словами, поэтому граф блоков переносится в
-него почти дословно:
+`import-linter` describes contracts in words, so the block graph maps almost
+directly to it:
 
 ```ini
 [importlinter]
@@ -40,7 +39,7 @@ root_packages =
     myproject
 
 [importlinter:contract:layers]
-name = Блоки идут слоями, обратный импорт запрещён
+name = Blocks are layered; reverse imports are forbidden
 type = layers
 layers =
     myproject.web
@@ -48,7 +47,7 @@ layers =
     myproject.core
 
 [importlinter:contract:core-independent]
-name = Ядро не знает про доставку
+name = The core does not know about delivery
 type = forbidden
 source_modules = myproject.core
 forbidden_modules =
@@ -56,41 +55,41 @@ forbidden_modules =
     myproject.api
 ```
 
-`layers` — прямая запись графа: верхний слой знает про нижний, нижний про
-верхний — нет. `forbidden` — для пар, которых в графе нет вообще.
+`layers` directly expresses the graph: upper layers know lower ones, never the
+reverse. Use `forbidden` for pairs with no graph edge.
 
-## Наборы правил Ruff, которые стоит включить явно
+## Ruff rule sets to enable explicitly
 
-| Набор | Что ловит |
+| Set | Detects |
 |---|---|
-| `E`, `F` | базовые ошибки и неиспользуемое |
-| `I` | порядок импортов |
-| `B` | ловушки bugbear: мутабельные значения по умолчанию, `except` без типа |
-| `S` | правила безопасности (перенесены из Bandit — отдельный инструмент не нужен) |
-| `ASYNC` | блокирующие вызовы внутри `async` |
-| `RUF` | правила самого Ruff, в том числе неиспользуемый `noqa` |
+| `E`, `F` | basic errors and unused code |
+| `I` | import ordering |
+| `B` | bugbear pitfalls: mutable defaults, untyped `except` |
+| `S` | security rules ported from Bandit; no separate tool needed |
+| `ASYNC` | blocking calls within `async` |
+| `RUF` | Ruff-specific rules, including unused `noqa` |
 
-## Ловушки
+## Pitfalls
 
-- `mypy --strict` на существующем коде даёт сотни ошибок. Либо включать до
-  первой строки, либо по модулям через `[[tool.mypy.overrides]]` — но тогда
-  список исключений обязан сокращаться, а не расти.
-- `vulture` ложно срабатывает на динамике (обработчики, плагины, точки входа
-  фреймворка). Ему нужен файл исключений, и каждая строка в нём — с причиной.
-- `--cov-fail-under` без `--cov` молча ничего не проверяет: флаги идут парой.
-- Правила безопасности `S` шумят в тестах (`assert`, временные файлы) —
-  исключать по каталогу тестов, а не глобально.
+- `mypy --strict` yields hundreds of errors on existing code. Enable it before
+  the first line or module by module via `[[tool.mypy.overrides]]`; the exception
+  list must then shrink, not grow.
+- `vulture` produces false positives for dynamic handlers, plugins, and framework
+  entry points. It needs an allowlist, with a reason for every line.
+- `--cov-fail-under` without `--cov` silently checks nothing; use both flags.
+- Security rules `S` are noisy in tests (`assert`, temporary files); exclude
+  the test directory, not the entire project.
 
-## Ситуативные
+## Conditional
 
-| Проверка | Чем | Условие |
+| Check | Tool | Condition |
 |---|---|---|
-| Мутационный прогон | `mutmut`, ограниченный критичным модулем | есть модуль, где ошибка стоит денег |
-| Диф контракта API | `oasdiff` на сгенерированной схеме | фронт и бэк раскатываются раздельно |
-| Карантин пакетов | закреплённый лок-файл, запрет исполнения кода при установке | продукт в бою |
+| Mutation run | `mutmut`, limited to a critical module | an error in a module costs money |
+| API contract diff | `oasdiff` on the generated schema | frontend and backend deploy separately |
+| Package quarantine | pinned lockfile; disable code execution during installation | product is in production |
 
-## Отклонено
+## Rejected
 
-- Отдельный Bandit — его правила есть в Ruff как набор `S`.
-- Отдельный isort и Black — покрыты Ruff.
-- Порог дублирования — та же причина, что в остальных стеках.
+- Separate Bandit: Ruff's `S` set covers its rules.
+- Separate isort and Black: Ruff covers them.
+- Duplication threshold: the same rationale as for other stacks.

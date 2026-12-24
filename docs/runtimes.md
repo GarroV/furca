@@ -31,6 +31,24 @@ when the existing registrations already match, including owner formatting.
 
 Set common preferences such as language and stand location in the Codex profile. Configure them according to the machine's existing rules before starting a build; installation does not grant permission to start local containers. Channel credentials, when needed, belong in the Codex-local `furca/channel.env` or the existing environment. The adapter does not copy credentials from Claude and never starts a second Telegram listener.
 
+## Canonical language and compatibility
+
+Owned commands, templates, and repository entry-point documents have one English
+canon. Owner communication and generated project documents use arbitrary profile
+`language`, with English fallback; this does not restrict the supported languages
+to the invocation aliases. RU/EN aliases, legacy intake labels, protocol markers,
+state IDs, and placeholders remain input/compatibility data. Do not translate a
+machine-recognized marker independently of its consumers or rewrite existing
+project history. Intake examples are synthetic English instances of the same
+section/resource contract, including distinct greenfield/brownfield branches.
+
+After command wording changes, regenerate through the normal installer from the
+permanent source checkout. Check the affected render, source/manifest hashes,
+and preservation of profiles, model policy, settings, hook order, and native
+configuration. Do not patch generated copies or infer live hook trust from files.
+`python3 test/english-canon.test.py` checks the translated renderer boundaries
+and intake examples offline, without model calls, target access, or deployments.
+
 The runtime also includes executable `test/state-format.test.sh`, used by missio with an explicit project path. Its source and installed contents are included in `--check`; missing or changed helpers fail the check. Decision references accept legacy numeric IDs and new `D-` + UUID4 hex IDs in both table rows and Markdown decision sections, while duplicate IDs across the two formats remain invalid. The runtime templates include `new-decision-id.py`; existing state is not renumbered. Task and question table rows must match their header column count; escaped pipes and pipes inside inline code do not split columns. Stage comparisons use the same pipe handling for both the task and its dependencies.
 
 The runtime templates include `check-decision-links.py`, shared by standalone state CI

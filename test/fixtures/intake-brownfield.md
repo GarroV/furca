@@ -1,204 +1,179 @@
-<!-- Фикстура: анкета, заполненная для противоположного стартового состояния — уже работающий продукт с живыми пользователями, готовым ТЗ, макетами, данными для переноса, чужим контрактом, сроком и командой. Проверяет, что все правила ветвления секции 0 срабатывают и снимают лишние вопросы. Пара к test/fixtures/toy-project/intake.md («есть только идея»). Лежит файлом, а не каталогом: каталоги в test/fixtures/ обязаны содержать полный набор файлов состояния. Данные вымышленные. -->
+<!-- Synthetic existing-product intake: live users, supplied requirements/design, migration data, external contract, deadline, team. Verifies section 0 branches remove redundant questions. Paired with test/fixtures/toy-project/intake.md. Kept as a file because fixture directories require a full state-file set. -->
 
-# Анкета проекта
+# Project intake
 
-«Заявки» — внутренний инструмент отдела закупок. Добавляем согласование по
-этапам. Заполнено 30.07.2026.
+Requests — internal procurement tool. Add staged approvals. Completed 30.07.2026.
 
-## Как заполнять
+## How to fill this in
 
-<!-- В реальном проекте секция остаётся из шаблона без изменений. -->
+<!-- Real projects retain the template instructions. -->
 
-Правила заполнения — по шаблону. Здесь важно, что сработал пункт «сначала
-прочитать готовый текст»: ТЗ прочитано до разговора, и всё, что в нём есть,
-перенесено с пометкой «из документа» — владельца об этом не переспрашивали.
+Read supplied requirements first. Transfer settled facts as from a document;
+ask the owner only for gaps.
 
-## 0. Стартовая точка
+## 0. Starting point
 
-| Что | Есть? | Где / что именно |
+| Asset | Exists? | Location / details |
 |---|---|---|
-| Только идея, больше ничего | нет | — |
-| Написанный текст: ТЗ, спека, PRD, переписка, расшифровка голосового | **да** | ТЗ на 6 страниц от руководителя отдела, файл в репозитории: `docs/tz-soglasovanie.md` |
-| Работающий продукт или его часть | **да** | веб-приложение «Заявки», работает второй год, репозиторий существует |
-| Код без работающего продукта: наработки, прототип, скрипты | нет | — |
-| Данные: дамп базы, таблицы, файлы, выгрузки | **да** | таблица согласований, которую отдел вёл вручную: ~4000 строк, выгрузка в CSV |
-| Дизайн: макеты, бренд-гайд, палитра, шрифты | **да** | макеты новых экранов в Figma, палитра и шрифты уже заданы существующим приложением |
-| Живые пользователи | **да** | около 40 сотрудников отдела, пользуются каждый рабочий день |
-| Аналог, который нужно повторить | нет | — |
-| Готовый контракт: чужой API, схема обмена, формат файлов | **да** | внутреннее API кадровой системы (`hr-api.internal.example`) — отдаёт руководителя сотрудника, менять нельзя |
-| Срок или событие, к которому нужно успеть | **да** | конец квартала: с нового квартала отдел переходит на согласование по этапам |
+| Only an idea, nothing else | no | — |
+| Written material: requirements, spec, PRD, correspondence, voice transcript | **yes** | six-page department-head requirements in `docs/tz-soglasovanie.md` |
+| A working product or part of one | **yes** | Requests web application, second year of operation, existing repository |
+| Code without a working product: prototypes, scripts, earlier work | no | — |
+| Data: database dump, spreadsheets, files, exports | **yes** | manual approval spreadsheet, approximately 4000 rows, CSV export |
+| Design: mockups, brand guide, palette, fonts | **yes** | Figma screens, palette/fonts from existing application |
+| Live users | **yes** | approximately 40 department staff, every workday |
+| A reference product to reproduce | no | — |
+| An existing contract: external API, exchange schema, file format | **yes** | HR API `hr-api.internal.example`, employee manager lookup; cannot change |
+| A deadline or event to meet | **yes** | quarter end; staged approvals begin next quarter |
 
-- `[owner]` **Что делать с существующим кодом.** Продолжаем в этом же коде:
-  приложение запускается, тесты есть и зелёные. Новая часть добавляется рядом,
-  без переписывания существующего.
-- `[owner]` **Чей продукт.** Внутренний инструмент отдела; решения по продукту
-  принимает руководитель отдела, он же принимает результат.
-- `[owner]` **Кто ещё будет трогать код.** Ещё двое разработчиков →
-  работа через отдельные ветки и разбор изменений, без прямых коммитов в
-  основную ветку.
+- `[owner]` **Existing code.** Continue: it runs and tests pass; add adjacent
+  functionality without rewriting existing behavior.
+- `[owner]` **Ownership.** Internal department tool; department head decides and accepts.
+- `[owner]` **Other contributors.** Two developers; separate branches/reviews,
+  no direct main commits.
 
-### Что меняется дальше в зависимости от ответов
+### How answers change the remaining questions
 
-Сработавшие правила:
+Activated:
+- **written requirements**: read first, document-derived facts marked; only
+  deadline, preserved behavior, and spreadsheet disposition asked.
+- **working product**: mandatory C regression scenarios; rollback plan for schema changes.
+- **live users**: isolated demo; no verification on the live database.
+- **data**: E8 completed.
+- **design**: D skipped, follow mockups.
+- **existing contract**: fixed C constraint.
+- **deadline**: reduce first-version scope in F.
 
-- **текст ТЗ** → прочитан до разговора; закрытые им пункты помечены «из
-  документа», владельцу заданы только пробелы (срок, что нельзя ломать, судьба
-  ручной таблицы).
-- **работающий продукт** → в секции C заполнен обязательный вопрос «что нельзя
-  ломать»; изменения схемы данных — только с планом откáта.
-- **живые пользователи** → демонстрационный режим на изолированных данных, ни
-  один сценарий проверки не выполняется на живой базе.
-- **данные** → заполнена E8.
-- **дизайн** → секция D **пропущена**: визуальное направление не обсуждается,
-  следуем макетам.
-- **готовый контракт** → зафиксирован в C как ограничение.
-- **срок** → в F подрезана глубина первой версии.
+Not activated: only an idea, code without a product, reference to reproduce.
 
-Не сработали: «только идея», «код без продукта», «аналог для повторения».
+## A. Product
 
-## A. Продукт
+- `[owner]` **Problem.** Approval lives in a manual spreadsheet beside the app.
+  Request location and decisions get lost; people ask in chat.
+- `[owner]` **Audience.** Request author, approver, observer.
+  <!-- From requirements, Roles section. -->
+- `[owner]` **Scenarios.** Author submits through approval stages and receives
+  a decision; approver sees only their queue; observer sees where a request waits.
+  <!-- From document. -->
+- `[owner]` **Success.** Department retires the spreadsheet; every new request
+  moves through stages in the app, none lost.
+- `[owner]` **Excluded.** Email notifications, mobile app, approval-time reports,
+  per-field change history.
 
-- `[owner]` **Проблема.** Согласование закупок ведётся в ручной таблице рядом с
-  приложением: непонятно, у кого заявка сейчас, и решения теряются. Обходятся
-  тем, что переспрашивают в переписке.
-- `[owner]` **Аудитория.** Три роли: автор заявки, согласующий, наблюдатель.
-  <!-- из документа: ТЗ, раздел «Роли» -->
-- `[owner]` **Главные сценарии.** (1) Автор отправляет заявку, она идёт по этапам
-  согласования и возвращается с решением. (2) Согласующий видит только то, что
-  ждёт его. (3) Наблюдатель видит, где именно стоит заявка. <!-- из документа -->
-- `[owner]` **Критерий успеха MVP.** Отдел закрыл ручную таблицу: все новые
-  заявки идут по этапам в приложении, ни одна не потерялась.
-- `[owner]` **Что точно НЕ делаем в первой версии.** Уведомления на почту,
-  мобильное приложение, отчёты по срокам согласования, история изменений заявки
-  по полям.
+## B. Surfaces
 
-## B. Поверхности
+- `[owner]` **Usage.** New screens inside the existing web app; no new surfaces.
+- `[owner]` **Integration.** Existing stack, authentication, layout; do not reselect.
+- `[owner]` **Interface language.** Russian, matching the existing application.
+  <!-- Demo remains English under system policy. -->
+- `[owner]` **Phone/desktop.** Desktop workstations; phone out of version one.
+- `[owner]` **Public/private.** Entirely private; login exists.
 
-- `[owner]` **Через что пользуются.** Та же веб-поверхность существующего
-  приложения, новые экраны внутри неё. Отдельных поверхностей не добавляем.
-- `[owner]` **Встраивание в существующую систему.** Да, это часть работающего
-  приложения: стек, аутентификация и вёрстка берутся оттуда и заново не
-  выбираются.
-- `[owner]` **Язык интерфейса.** Русский, как в существующем приложении.
-  <!-- демонстрационный режим при этом остаётся на английском — правило системы -->
-- `[owner]` **Веб: телефон или компьютер.** Компьютер: согласуют с рабочих
-  мест. Телефон — не в первой версии.
-- `[owner]` **Публичная и закрытая части.** Всё закрытое, вход уже существует.
+## C. Features
 
-## C. Функционал
+- `[owner]` **Priorities.** `must`: staged route, awaiting-me queue, decision
+  with mandatory rejection comment, spreadsheet migration. `nice`: temporary
+  approval delegation, request search.
+- `[owner]` **Must keep working.** Create requests, list own requests, stable
+  existing request links, HR login. These become regression checks.
+- `[owner]` **Fixed contract.** HR manager lookup builds routes; read only,
+  no API changes. Unavailable HR API must not break request creation.
+- `[owner]` **Accounts.** Existing; no new account system.
+- `[owner]` **Permissions.** Authors see their requests; approvers only their
+  pending stage; observers see all but cannot decide. <!-- From document. -->
+- `[owner]` **Storage.** Requests, stages, commented decisions, employee links.
+  Personal names/job titles: never log or disclose externally.
+- `[research]` **Existing solutions.** Unknown → workflow engines versus simple
+  own stage implementation.
 
-- `[owner]` **Возможности с приоритетом.** `must`: маршрут согласования по
-  этапам, очередь «ждёт меня», решение с обязательным комментарием при отказе,
-  перенос ручной таблицы. `nice`: делегирование согласования на время
-  отсутствия, поиск по заявкам.
-- `[owner]` **Что нельзя ломать.** Создание заявки и просмотр списка своих
-  заявок работают как сейчас; существующие ссылки на заявки не меняются; вход
-  через кадровую систему продолжает работать. Это становится набором
-  регрессионных проверок.
-- `[owner]` **Готовый контракт.** API кадровой системы: отдаёт руководителя
-  сотрудника, используется для построения маршрута. Менять нельзя, только
-  читать; недоступность API не должна ронять создание заявки.
-- `[owner]` **Аккаунты.** Уже есть, новых не заводим.
-- `[owner]` **Права.** Автор видит свои заявки; согласующий — только те, что
-  ждут его этап; наблюдатель — все, но без права решать. <!-- из документа -->
-- `[owner]` **Что хранит.** Заявки, этапы, решения с комментариями, ссылки на
-  сотрудников. Персональные данные есть (имена и должности сотрудников) →
-  в логи не пишутся, наружу не отдаются.
-- `[research]` **Готовые решения.** Не знаю → в исследование: движки маршрутов
-  согласования против своей простой реализации на этапах.
+## D. References
 
-## D. Референсы
+**Skipped: supplied mockups and existing palette.** Follow them without
+reopening direction. No owner anti-examples; competitors inapplicable to an internal tool.
 
-**Пропущена: есть готовые макеты и палитра существующего приложения** —
-визуальное направление не обсуждается, следуем макетам. Антипримеров владелец не
-приводил; вопрос про конкурентов неприменим (внутренний инструмент).
-
-## E. Инфраструктура и доступы
+## E. Infrastructure and access
 
 ### E1. GitHub
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
-| да | существующий приватный репозиторий приложения | — (авторизация в CLI) | keychain CLI | `gh auth status` | ✅ |
+| yes | existing private application repository | — (CLI authorization) | CLI keychain | `gh auth status` | ✅ |
 
-### E2. Целевая площадка
+### E2. Target platform
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
-| да | сервер, где приложение уже работает | `DEPLOY_HOST` | `.env` | вход на хост и проверка службы | ✅ |
+| yes | server already hosting the application | `DEPLOY_HOST` | `.env` | host login and service check | ✅ |
 
-### E3. База данных
+### E3. Database
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
-| да, боевая с живыми данными | PostgreSQL существующего приложения | `DATABASE_URL` | `.env` | `psql "$DATABASE_URL" -c 'select 1'` | ✅ |
+| yes, production/live data | existing PostgreSQL | `DATABASE_URL` | `.env` | `psql "$DATABASE_URL" -c 'select 1'` | ✅ |
 
-<!-- База боевая: стройка и проверки идут на копии, изменения схемы — только обратимыми шагами. -->
+<!-- Build/check on a copy; schema changes only in reversible steps. -->
 
-### E4. Домены
+### E4. Domains
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
-| да | внутренний адрес приложения | `PUBLIC_BASE_URL` | `.env` | `curl -fsS "$PUBLIC_BASE_URL/healthz"` | ✅ |
+| yes | internal application address | `PUBLIC_BASE_URL` | `.env` | `curl -fsS "$PUBLIC_BASE_URL/healthz"` | ✅ |
 
-### E5. Сторонние API
+### E5. Third-party APIs
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
-| да | API кадровой системы `hr-api.internal.example` | `HR_API_TOKEN` | `.env` | запрос одного сотрудника по известному id | ❌ (токен просрочен) |
+| yes | HR API `hr-api.internal.example` | `HR_API_TOKEN` | `.env` | fetch one known employee ID | ❌ (expired token) |
 
-### E6. Платежи
+### E6. Payments
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
-| нет | внутренний инструмент, денег не берёт | — | — | — | — |
+| no | internal tool, no charges | — | — | — | — |
 
-### E7. Аналитика
+### E7. Analytics
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
-| нет | не нужна: считать посещения внутреннего инструмента незачем | — | — | — | — |
+| no | visits to this internal tool need no tracking | — | — | — | — |
 
-### E8. Существующие данные
+### E8. Existing data
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
-| да | ручная таблица согласований, ~4000 строк, CSV | `LEGACY_CSV_PATH` | `.env` | чтение файла и подсчёт строк | ✅ (4012 строк) |
+| yes | manual approvals spreadsheet, approximately 4000 rows, CSV | `LEGACY_CSV_PATH` | `.env` | read/count rows | ✅ (4012 rows) |
 
-<!-- Оригинал только читаем: перенос идёт в новые таблицы, ручная таблица остаётся нетронутой до подтверждения владельцем, что переехало верно. -->
+<!-- Original is read-only. Migrate into new tables; retain the spreadsheet until owner verification. -->
 
-### E9. Адрес запуска на тестовой площадке
+### E9. Test-platform launch address
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
-| да | существующий стенд приложения, адрес и порт заданы им | `PORT` | `.env` стенда | `curl -fsS "$PUBLIC_BASE_URL/healthz"` на стенде | ✅ |
+| yes | existing application stand determines address/port | `PORT` | stand `.env` | `curl -fsS "$PUBLIC_BASE_URL/healthz"` on stand | ✅ |
 
-<!-- Продукт уже работает, поэтому адрес запуска не выбирается заново — он задан существующим стендом. -->
+<!-- Do not reselect the address of an existing stand. -->
 
-## F. Ограничения
+## F. Constraints
 
-- `[owner]` **Срок.** Конец квартала — с нового квартала отдел переходит на
-  этапы. Первая версия подрезана под срок: делегирование и поиск ушли в `nice`.
-- `[owner]` **Стек.** Задан существующим приложением, заново не выбирается.
-- `[owner]` **Деньги.** Новых платных сервисов не подключаем.
-- `[owner]` **Правовое и приватность.** Персональные данные сотрудников остаются
-  внутри организации: наружу ничего не отдаётся, в логи имена не пишутся.
+- `[owner]` **Deadline.** Quarter end. Delegation/search deferred to nice for scope fit.
+- `[owner]` **Stack.** Fixed by the existing app.
+- `[owner]` **Money.** No new paid services.
+- `[owner]` **Legal/privacy.** Employee data stays inside the organization;
+  no external disclosure or names in logs.
 
-## Покрытие
+## Coverage
 
-| Секция | Покрытие | Что ушло в исследование | Что ушло в дефолт |
+| Section | Coverage | Sent to research | Delegated default |
 |---|---|---|---|
-| 0. Стартовая точка | полно | — | — |
-| A. Продукт | полно (часть из документа) | — | — |
-| B. Поверхности | полно | — | — |
-| C. Функционал | полно | движок маршрутов согласования против своей реализации | — |
-| D. Референсы | пропущена | — | — |
-| E. Инфраструктура и доступы | частично | — | стройка на копии боевой базы |
-| F. Ограничения | полно | — | — |
+| 0. Starting point | complete | — | — |
+| A. Product | complete (part from document) | — | — |
+| B. Surfaces | complete | — | — |
+| C. Features | complete | approval engine versus own implementation | — |
+| D. References | skipped | — | — |
+| E. Infrastructure and access | partial | — | build on production database copy |
+| F. Constraints | complete | — | — |
 
-**Осталось выяснить:**
+**Unresolved:**
 
-- Токен API кадровой системы просрочен (E5) — смоук красный, нужен новый токен
-  до задач, которые строят маршрут согласования.
-- Порядок проверки переноса ручной таблицы: кто и как подтверждает, что 4012
-  строк переехали верно.
+- Expired HR API token E5: failing smoke; renew before approval-route tasks.
+- Who verifies migration of all 4012 rows, and by which procedure?

@@ -129,7 +129,7 @@ grep -qF 'stage | readiness item' "$TEMPLATES_DIR/block.md" || {
 # стек на целевой площадке, источник данных внутри репозитория, вторая сессия в
 # той же папке. Все три — про то, что выясняется до первого решения, иначе
 # лечится дорого или не лечится вовсе.
-for marker in 'Что уже живёт на этой площадке' 'внутри репозитория продукта' 'Работает ли кто-то в этой папке'; do
+for marker in 'What already runs there' 'inside the product repository' 'Is anyone working in this directory'; do
   grep -qF "$marker" "$TEMPLATES_DIR/intake.md" || {
     echo "FAIL: intake.md — потерян вопрос, добытый прогоном: $marker"
     exit 1
@@ -171,18 +171,18 @@ INTAKE="$TEMPLATES_DIR/intake.md"
 [[ -f "$INTAKE" ]] || { echo "FAIL: шаблон не найден: $INTAKE"; exit 1; }
 
 check_sections intake.md "$INTAKE" \
-  "Как заполнять" "0. Стартовая точка" "A. Продукт" "B. Поверхности" "C. Функционал" \
-  "D. Референсы" "E. Инфраструктура и доступы" "F. Ограничения" "Покрытие"
+  "How to fill this in" "0. Starting point" "A. Product" "B. Surfaces" "C. Features" \
+  "D. References" "E. Infrastructure and access" "F. Constraints" "Coverage"
 
 # Секция 0 несёт правила ветвления: без них она превращается в справку «что есть»
 # и не влияет на остальные вопросы. Проверяется и таблица правил, и то, что в ней
 # разобраны стартовые состояния, которые меняют стройку сильнее всего.
-grep -qF '### Что меняется дальше в зависимости от ответов' "$INTAKE" || {
+grep -qF '### How answers change the remaining questions' "$INTAKE" || {
   echo "FAIL: intake.md — в секции 0 нет таблицы правил ветвления"
   exit 1
 }
-for case in "работающий продукт" "живые пользователи" "текст ТЗ" "код без продукта" \
-            "данные" "дизайн" "готовый контракт" "срок" "только идея"; do
+for case in "working product" "live users" "written requirements" "code without a product" \
+            "data" "design" "existing contract" "deadline" "only an idea"; do
   grep -qF "**$case**" "$INTAKE" || {
     echo "FAIL: intake.md — в правилах ветвления не разобрано стартовое состояние: $case"
     exit 1
@@ -190,9 +190,9 @@ for case in "работающий продукт" "живые пользоват
 done
 
 # Секция E: все девять подсекций доступов на месте.
-for sub in "E1. GitHub" "E2. Целевая площадка" "E3. База данных" "E4. Домены" \
-           "E5. Сторонние API" "E6. Платежи" "E7. Аналитика" "E8. Существующие данные" \
-           "E9. Адрес запуска на тестовой площадке"; do
+for sub in "E1. GitHub" "E2. Target platform" "E3. Database" "E4. Domains" \
+           "E5. Third-party APIs" "E6. Payments" "E7. Analytics" "E8. Existing data" \
+           "E9. Test-platform launch address"; do
   grep -qF "### $sub" "$INTAKE" || {
     echo "FAIL: intake.md — отсутствует подсекция доступов: $sub"
     exit 1
@@ -201,7 +201,7 @@ done
 
 # У каждой подсекции доступов — таблица с полным набором полей (иначе доступ
 # описан словами и его нечем проверить).
-ACCESS_HEADER='| есть? | что именно | имя переменной | где значение | смоук-команда | результат |'
+ACCESS_HEADER='| available? | resource | variable name | value location | smoke command | result |'
 access_tables="$(grep -cF "$ACCESS_HEADER" "$INTAKE" || true)"
 (( access_tables == 9 )) || {
   echo "FAIL: intake.md — таблиц доступов $access_tables, ожидалось 9 (по подсекции на каждую)"
@@ -209,7 +209,7 @@ access_tables="$(grep -cF "$ACCESS_HEADER" "$INTAKE" || true)"
 }
 
 # Карта покрытия обязана перечислять все секции анкеты, включая нулевую.
-grep -qF '| 0. Стартовая точка |' "$INTAKE" || {
+grep -qF '| 0. Starting point |' "$INTAKE" || {
   echo "FAIL: intake.md — в карте покрытия нет строки про секцию 0"
   exit 1
 }
@@ -220,7 +220,7 @@ unlabeled="$(awk '
   /^## A\./       { inq = 1 }
   /^## E\./       { inq = 0 }
   /^## F\./       { inq = 1 }
-  /^## Покрытие/  { inq = 0 }
+  /^## Coverage/  { inq = 0 }
   inq && /^- / && !/\[owner\]/ && !/\[research\]/ { print FNR ": " $0 }
 ' "$INTAKE")"
 [[ -z "$unlabeled" ]] || {
@@ -232,13 +232,13 @@ unlabeled="$(awk '
 # Правило «смоук обязан падать, когда ресурса нет» — иначе проверка доступа
 # превращается в самообман (вскрыто смоук-прогоном: `dig +short` возвращает успех
 # и на несуществующем домене).
-grep -qF 'Смоук-команда обязана падать' "$INTAKE" || {
+grep -qF 'The smoke command must fail' "$INTAKE" || {
   echo "FAIL: intake.md — нет правила о том, что смоук-команда обязана падать при отсутствии ресурса"
   exit 1
 }
 
 # Правило про секреты обязано быть в шапке: анкета уходит в git.
-grep -qF 'Значения секретов сюда не пишутся' "$INTAKE" || {
+grep -qF 'No secret values here' "$INTAKE" || {
   echo "FAIL: intake.md — в шапке нет правила о том, что значения секретов не пишутся в анкету"
   exit 1
 }

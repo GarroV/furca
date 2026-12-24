@@ -1,94 +1,89 @@
-# Имя продукта
+# Product name
 
-> Читается на шаге 6 скилла `ordo` — один раз за проект. Отдельный файл именно
-> поэтому: в `SKILL.md` он бы грузился на каждом ходу каждой фазы, а нужен на
-> десять минут.
+> Read once per project, at `ordo` step 6. Kept separate because inclusion in
+> `SKILL.md` would load it on every turn of every phase for a ten-minute activity.
 
-## Зачем отдельная фаза
+## Why a separate phase
 
-Слаг из первой фразы владельца (`url-shortener`, `invoice-bot`) — это имя
-каталога, а не имя продукта. Если его не сменить, он тихо становится именем:
-попадает в репозиторий, в заголовок интерфейса, в презентацию заказчику — и
-переименовывать приходится тогда, когда имя уже разошлось по ссылкам, доменам и
-чужим закладкам.
+The first-phrase slug (`url-shortener`, `invoice-bot`) is a directory name, not
+a product name. Left unchanged, it quietly reaches repositories, UI headings,
+and customer presentations; renaming later means changing links, domains, and bookmarks.
 
-Фаза стоит после брейншторма и **до** документов не случайно: раньше продукт ещё
-не понят и кандидаты выходят про технологию, а не про суть; позже спека, эталон и
-задачи уже написаны с чужим именем.
+Name the product after brainstorming and **before** documents: earlier, the
+product is insufficiently understood and candidates describe technology rather
+than purpose; later, the spec, design reference, and tasks already carry the wrong name.
 
-## Вход
+## Input
 
-Анкета, отчёт об исследовании и решения брейншторма — этого достаточно. Нужны
-ровно четыре вещи: **что продукт делает**, **для кого**, **на каком рынке**
-(языки, на которых имя будут читать вслух) и **кто увидит имя** — только вы или
-заказчик, партнёр и его клиенты.
+The intake, research report, and brainstorm decisions suffice. Establish exactly
+four things: **what the product does**, **for whom**, **in which market** (languages
+in which the name will be spoken), and **who sees the name** — only the owner, or
+also a customer, partner, and their clients.
 
-Если имя увидят снаружи, это меняет фильтр: имя обязано читаться на языке рынка,
-не спотыкаться в английском и не конфликтовать с чужой маркой в той же нише.
+External visibility changes the filter: readable in market languages, pronounceable
+in English, and no collision with another brand in the same niche.
 
-## Как собирается кандидат
+## Building candidates
 
-- **Латынь первична, но не догма.** Слово из другого слоя (греческий, язык рынка)
-  допустимо, если точнее попадает в суть.
-- **Слово обязано что-то значить.** Кандидат берётся за буквальное значение,
-  попадающее в продукт, а не за «звучит по-римски». `Promus` — эконом, принимавший
-  припасы в кладовую, для продукта о приёмке накладных; `Vigil` — ночной страж,
-  для системы, проверяющей проект на дыры. Красивое слово без смысла — это шум,
-  который потом нечем объяснить заказчику.
-- **Два-четыре слога**, читается с листа без обучения.
-- **Проверить чтение на языках рынка** из анкеты: слово не должно там значить
-  что-то бытовое, грубое или смешное, и не должно требовать диакритики.
-- **Не брать имя, похожее на продукт партнёра или заказчика.** Имя продукта не
-  должно выглядеть как суб-бренд чужой компании — при разрыве отношений имя
-  придётся менять целиком.
-- Готовятся **пять кандидатов**, минимум три из них латинские.
+- **Latin first, not exclusively.** Greek or a market-language word is acceptable
+  if it captures the purpose more precisely.
+- **The word must mean something.** Choose a literal meaning fitting the product,
+  not a vaguely Roman sound. `Promus`, a steward receiving supplies into storage,
+  fits invoice receipt; `Vigil`, a night watchman, fits a security review system.
+  A beautiful meaningless word is noise that cannot be explained to a customer.
+- **Two to four syllables**, readable without instruction.
+- **Check pronunciation and meaning in intake market languages**: no ordinary,
+  rude, or comical meanings, and no required diacritics.
+- **Avoid names resembling a partner's or customer's product.** Do not imply a
+  sub-brand of another company; ending the relationship would force a rename.
+- Prepare **five candidates**, at least three Latin.
 
-## Занятость проверяется до показа
+## Check availability before presenting
 
-Владельцу нельзя показывать кандидата, занятость которого не проверена: он выберет
-именно его, и придётся возвращаться. По каждому кандидату:
+Never show an unchecked candidate: the owner may choose it, forcing a second pass.
+For each:
 
 ```bash
-dig +short NS <имя>.com <имя>.app <имя>.io          # быстрый отсев
+dig +short NS <имя>.com <имя>.app <имя>.io          # quick elimination
 whois <имя>.com | grep -iE "Creation Date|No match|NOT FOUND|Domain not found"
-gh search repos <имя> --limit 5                      # чужой проект с тем же именем
+gh search repos <имя> --limit 5                      # existing same-name project
 ```
 
-**Отсутствие NS-записей не означает «свободен»** — домен бывает зарегистрирован и
-не делегирован. Источник ответа — `whois`, `dig` только сужает список. Проверено на
-`annona.com`: NS нет, домен занят с 2000 года.
+**No NS records does not mean available.** Registered domains can be undelegated.
+Use `whois` as the source; `dig` only narrows candidates. Verified on
+`annona.com`: no NS, registered since 2000.
 
-Если имя увидят снаружи, добавь поиск по нише («<имя> + ключевое слово рынка») —
-занятый домен переживём, чужая марка в том же сегменте дороже. Короткий `.com` у
-латинского слова почти всегда занят; это не повод отбрасывать кандидата — домен
-берётся составной.
+If externally visible, also search the niche (<имя> plus a market keyword).
+An occupied domain is manageable; a same-segment brand collision is more expensive.
+Short Latin-word `.com` domains are usually taken; keep a good candidate and use
+a compound domain.
 
-## Как показывать
+## Presentation
 
-Шорт-лист: слово → буквальное значение → чем попадает в продукт → риск прочтения →
-что показала проверка занятости. Одна рекомендация с обоснованием, остальные без
-уговоров. В вариантах **всегда** есть «давай ещё волну»: вкус владельца — главный
-фильтр, и вторая волна дешевле, чем имя, которое ему не нравится.
+Shortlist: word → literal meaning → product fit → pronunciation risk → availability
+result. Recommend one with rationale; present others without persuasion.
+**Always** offer another round: owner preference is the main filter; another
+round costs less than an unwanted name.
 
-Больше двух волн не делается: если после двух ничего не зашло, спроси владельца,
-от какого слова или образа отталкиваться, и собери третью уже вокруг него.
+After two unsuccessful rounds, ask for a starting word or image before building
+a third around it.
 
-## После выбора
+## After selection
 
-1. Решение — в `decisions.md`, `кто: owner`, с **дословной формулировкой** владельца
-   и с отклонёнными кандидатами: через месяц вопрос «почему не X» вернётся.
-2. Слаг каталога приводится к имени, если они разошлись. Каталог переименован —
-   **почини worktree-ветки**: `git worktree repair` в основном репозитории, иначе
-   рабочие копии ссылаются на несуществующий путь и молча ломаются.
-3. Репозиторий ещё не создан → он создаётся уже с новым именем на шаге 8. Уже
-   создан → `gh repo rename <имя>` (remote обновляется сам, старые ссылки
-   редиректят), затем перепиши ссылки на репозиторий в документах.
-4. Имя идёт в документы фазы 5 и в заголовок интерфейса.
+1. Record the decision in `decisions.md`, `кто: owner`, as a concise neutral
+   requirement with rejected candidates; the rationale for rejecting X will matter later.
+2. Align the directory slug with the name. After a rename, **repair worktree
+   branches** with `git worktree repair` in the main repository; otherwise
+   worktrees silently point to a nonexistent path.
+3. If no repository exists, create it with the new name in step 8. Otherwise
+   `gh repo rename <имя>` updates the remote and redirects old links; then
+   update repository links in documents.
+4. Use the name in phase 5 documents and the UI heading.
 
-## Чего не делать
+## Avoid
 
-- **Не назначать имя молча.** Даже удачное имя, поставленное без разговора,
-  владелец переиграет — и переигрывать будет уже по ссылкам.
-- **Не рекомендовать непроверенное.** «Кажется, свободно» — это не проверка.
-- **Не тянуть фазу.** Это десять минут разговора, а не отдельный проект: пять
-  кандидатов, проверка, выбор.
+- **Assigning a name silently.** The owner will revisit even a good name later,
+  after links already exist.
+- **Recommending unchecked availability.** An impression is not a check.
+- **Dragging out the phase.** Ten minutes, not another project: five candidates,
+  checks, selection.

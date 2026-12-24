@@ -1,462 +1,372 @@
-# FURCA: что это, зачем и чем отличается от spec-kit
+# FURCA: purpose, design, and comparison with spec-kit
 
-> Документ для человека со стороны: что за система, какую задачу решает, как
-> устроена, что в ней своего, что взято у других, и — отдельным разделом — что
-> в ней уже проверено, а что нет. Ведётся вручную. Текущее состояние работ — в
-> [STATUS.md](STATUS.md), замысел с обоснованием решений — в
-> [docs/specs/](specs/).
+> A manually maintained introduction for readers outside the project: purpose,
+> architecture, original and borrowed ideas, evidence, and limitations.
+> Current work: [STATUS.md](STATUS.md); design rationale: [docs/specs/](specs/).
+> The spec-kit comparison and first-run observations below are dated historical
+> evidence, not claims that those external tools or projects remain unchanged.
+> Current runtime integration is documented in [runtimes.md](runtimes.md).
 
-## Коротко
+## Overview
 
-FURCA — система разработки поверх Claude Code для **одного человека**, у которого
-регулярно появляются небольшие продукты и мало времени на них. Владелец приходит с
-одной фразой об идее. Система расспрашивает его по подробной анкете, сама изучает,
-как похожее уже сделали другие, обсуждает с ним **только настоящие развилки**,
-пишет спеку, план и разбивку на части — и после одного его «ок» **строит MVP
-автономно**, задавая вопросы асинхронно и не останавливая работу в ожидании
-ответов.
+FURCA serves **one owner** who regularly starts small products and has little
+time for them. From one sentence, it interviews the owner, researches comparable
+solutions, discusses **only real choices**, writes the spec/plan/block graph,
+and after approval **builds the MVP autonomously**, asking questions asynchronously
+without stopping independent work.
 
-Реализация — четыре команды Claude Code, набор markdown-шаблонов и одна служба:
-канал уведомлений, через который стройка пишет владельцу в Telegram и получает
-ответы. Сам процесс написан текстом, а не программой: исполняемый код — это
-установщик, тесты системы и мини-сервер канала, и больше ничего.
+The original implementation provided four Claude Code workflow commands,
+Markdown templates, and a Telegram notification service. Quality configuration
+is supplied by admissio; Claude and Codex now have separate integrations around
+the same process. Executable components are installers, checks/guards/adapters,
+and the channel server; the workflow itself is instructions.
 
-## Задача, которую она решает
+## Problem addressed
 
-Не «писать код быстрее» — модель и так пишет код. Проблема в другом: **каждый новый
-проект начинается вручную и требует постоянного присутствия у терминала.**
+Models already write code. Repeated project preparation and constant terminal
+presence are the expensive parts:
 
-Конкретно, из практики:
+1. **Context emerges too late.** Owners reveal requirements incrementally,
+   after incompatible code may already exist.
+2. **Existing solutions go unsearched.** Writing starts before checking proven libraries.
+3. **Infrastructure appears at the end.** Database/domain/service access is
+   discovered missing only when deployment is due.
+4. **Every choice stops work.** Waiting for a busy owner costs more than the choice.
+5. **Session failure loses context.** Allowance exhaustion or a closed laptop
+   leaves a new session unaware of previous work.
 
-1. **Расспрос теряется.** Владелец знает про свой продукт много, но выкладывает это
-   порциями по ходу. Половина важного всплывает, когда уже написан не тот код.
-2. **Готовые решения не ищутся.** Пишется своё там, где есть проверенная
-   библиотека, — потому что искать дольше, чем начать писать.
-3. **Инфраструктура всплывает в конце.** Доступ к базе, домен, ключ к сервису
-   обнаруживаются на этапе «пора выкладывать», когда всё построено.
-4. **Каждый вопрос останавливает работу.** Агент упирается в развилку и ждёт
-   человека. Человек в это время занят. Простой стоит дороже самой развилки.
-5. **Падение сессии стоит контекста.** Кончился лимит, закрылся ноутбук — и новая
-   сессия не знает, что происходило.
+The system is organized around these five problems rather than code generation.
 
-FURCA устроена вокруг этих пяти пунктов, а не вокруг генерации кода.
+## Architecture
 
-## Как устроено
+Invoke workflows in ordinary conversation:
 
-Четыре команды, вызываются словами в обычном разговоре с Claude Code:
-
-| Команда | Что делает | Владелец |
+| Workflow | Function | Owner involvement |
 |---|---|---|
-| **старт проекта** | анкета → исследование → брейншторм → имя продукта → спека, план, разбивка на части, граф задач | нужен на анкете |
-| **стройка** | автономно строит MVP: части параллельно, приёмка каждой, сверка со спекой, запуск; ход сессии удерживается сторожем, пока в графе есть работа | не нужен |
-| **сводка** | что происходит: задачи по статусам, вопросы, решения без него, следующий шаг | по желанию |
-| **раскатка** | выкладывает согласованный MVP на целевую площадку | обязателен: только по явному «да» |
+| **Project start** | intake → research → brainstorm → naming → spec, plan, blocks, graph | intake and owner choices/approval |
+| **Build** | parallel isolated blocks, acceptance, spec reconciliation, test-platform launch; continuity holds actionable work | asynchronous questions |
+| **Status** | task counts, questions, autonomous decisions, next step | optional request |
+| **Deploy** | approved MVP to the target | mandatory explicit same-conversation approval |
 
-Фазы старта проекта:
+Project preparation:
+1. **Intake** starts from existing assets: idea, requirements, working product,
+   users, code, data, design, fixed contracts, deadline. Answers activate later
+   rules: live users prohibit checks on live data and require reversible schema
+   changes. Infrastructure access is accepted only after a successful smoke command.
+2. **Research** uses parallel agents for reusable solutions, comparable products,
+   and library versions. It ends with choices and recommendations.
+3. **Brainstorm** discusses only those choices and unresolved intake answers,
+   never questions already settled.
+4. **Product name** is selected by the owner after availability checks.
+5. **Documents**: constitution, spec, plan, block contracts, dependent task graph;
+   then a hard owner approval gate before building.
 
-1. **Анкета** — интерактивно. Начинается с вопроса «что уже есть»: только идея,
-   готовое ТЗ, работающий продукт с живыми пользователями, наработки кода, данные
-   для переноса, готовый дизайн, чужой контракт, срок. **От ответа зависят
-   остальные вопросы** — например «есть живые пользователи» включает запрет
-   проверок на живой базе и требование обратимых изменений схемы данных. Отдельная
-   секция — инфраструктура и доступы: у каждого ресурса есть команда проверки, и
-   доступ не считается существующим, пока команда не выполнена.
-2. **Исследование** — без владельца, параллельными агентами: что уже готово в
-   мире, как это делают аналоги, какие версии библиотек актуальны. Отчёт
-   заканчивается **списком развилок** с рекомендациями.
-3. **Брейншторм** — короткий разговор **только по этим развилкам** и по местам, где
-   владелец ответил «не знаю». Всё, что анкета закрыла, повторно не обсуждается.
-4. **Документы** — принципы проекта, спека, техплан, описание каждой части, граф
-   задач с зависимостями. Дальше — единственная жёсткая остановка: владелец
-   утверждает пакет.
+The dispatcher launches ready blocks in separate worktrees. Acceptance combines
+the applicable bounded checks, main real-user scenario, and documentation.
+Rights/schema/authentication/money changes trigger fresh review from the diff
+itself, not dispatcher intuition. The final independent reviewer exercises the
+spec rather than merely reading code, then the product runs on the test platform.
+Full suites/audits are separately authorized under the later check-budget policy.
 
-Стройка: диспетчер читает граф задач, запускает готовые части параллельно, каждую —
-в отдельной копии репозитория, чтобы они не топтали друг друга. Часть считается
-принятой только после прогона всех тестов проекта, живой проверки главного
-сценария и проверки документов. Если в её изменениях есть права доступа, схема
-данных, вход или деньги — добавляется разбор свежим взглядом по этой теме:
-триггер берётся из самого дифа, а не из впечатления диспетчера. В конце — сверка построенного со спекой **свежим
-взглядом** (агент, который сам не строил) и запуск на проверочной площадке.
+Four state files preserve the build across sessions:
 
-Состояние прогона — четыре файла в репозитории проекта. Это и есть то, что
-позволяет стройке пережить конец сессии:
-
-| Файл | Что в нём |
+| File | Contents |
 |---|---|
-| `tasks.md` | задачи с зависимостями и статусом: `todo`, `in_progress`, `done`, `failed`, `cancelled` (снята решением) или `blocked:Q007` — то есть «стоит, пока владелец не ответит на вопрос Q007» |
-| `questions.md` | очередь вопросов владельцу: `open` — ждёт, `answered` — ответ получен, `auto` — решено без него |
-| `decisions.md` | решения с пометкой, принято оно владельцем или автономно |
-| `progress.md` | журнал событий: кто что сделал и когда, только дописывается; время каждой строки берётся из системных часов (`date '+%Y-%m-%d %H:%M'`), а не из представления модели о нём |
+| `tasks.md` | dependencies and `todo`, `in_progress`, `done`, `failed`, `cancelled` (removed by decision), `blocked:Q007` |
+| `questions.md` | `open`, `answered`, `auto` owner-question queue |
+| `decisions.md` | owner/autonomous decisions |
+| `progress.md` | append-only events and actors, timestamps from `date '+%Y-%m-%d %H:%M'`, not model estimates |
 
-Ссылка `blocked:Q007` — механика, а не пометка: она превращает «жду ответа» из
-намерения в проверяемый факт. Видно, какие именно задачи стоят из-за какого
-вопроса, а всё остальное продолжает строиться.
+Root tasks/log and `docs/furca/` questions/decisions are canonical.
+`blocked:Q007` is a verifiable dependency, not an informal intention: unrelated
+work continues.
 
-Канал уведомлений — отдельная **постоянная служба** на площадке владельца: бот в
-Telegram плюс мини-сервер, который принимает сообщения от стройки и отдаёт ей
-ответы владельца. Служба, а не плагин внутри сессии, по простой причине: Telegram
-допускает одного слушателя на бота, и вторая сессия молча отбирала бы уведомления
-у первой.
+The channel is a **standing service** on the owner's platform: Telegram bot and
+HTTP server sending questions and returning answers. It is not a session plugin:
+Telegram permits one listener per bot; another session would displace the first.
 
-Бот у каждого **свой**, общего система не предоставляет. Причина: через канал
-идут внутренности проектов (куски спеки, решения, тексты ошибок, имена
-секретов), поэтому единый бот означал бы хранение чужих данных у себя, общий
-лимит Telegram на всех и тишину у всех сразу при блокировке токена. Взамен
-установка сделана дешёвой: свой бот заводится за минуту, а канал поднимается
-**на той же машине, где идёт стройка** — тогда адрес `localhost` и никакой
-настройки сети. Отдельный сервер нужен только чтобы получать вопросы,
-когда рабочая машина выключена. Стройка обращается к нему по HTTP и продолжает работать,
-даже если канал выключен, — тогда вопросы просто ждут в файле проекта.
+Each owner uses **their own bot** because project internals — spec excerpts,
+decisions, errors, secret names — cross the channel. A shared bot would centralize
+other people's data, rate limits, and token-outage impact. Local hosting uses
+`localhost` without network configuration; a separate host permits receiving
+questions while the workstation is off. The build uses HTTP and still works with
+the channel disabled, keeping questions in project files. Follow machine hosting
+policy rather than treating generic local instructions as permission.
 
-## Несущие идеи
+## Core ideas
 
-Их пять, и они важнее конкретных фаз.
+**Truth lives in project files.** Session context is disposable; tasks, questions,
+decisions, and events are durable repository state. Failures cost time, not reconstruction.
 
-**Вся истина — в файлах проекта.** Задачи со статусами, очередь вопросов
-владельцу, журнал событий и журнал решений лежат в репозитории. Контекст сессии —
-расходник. Поэтому упавшая сессия, кончившийся лимит или закрытый ноутбук стоят
-только времени: следующий запуск читает файлы и продолжает.
+**Questions block only their dependencies.** Delegation is valid and recorded,
+then visible in summaries even when the owner forgot the question.
 
-**Вопрос владельцу блокирует только то, что от него зависит.** Остальное строится
-дальше. «Решай сам» — валидный ответ; принятое без владельца решение записывается,
-и он увидит его в сводке, даже если про сам вопрос забыл.
+**Access is proven by commands**, which must **fail when resources are absent**.
+An always-green check creates worse confidence than no check.
 
-**Доступы проверяются командой, а не на слово.** Отдельное правило: команда
-проверки обязана **падать**, когда ресурса нет. Проверка, которая проходит всегда,
-хуже отсутствующей — она создаёт ложную уверенность.
+**Documents change with code**, as part of acceptance.
 
-**Документы обновляются вместе с кодом**, иначе часть не считается сделанной.
+**Personal configuration belongs in profiles.** Every change must remain usable
+by another person. Hostnames, bot, preferences stay outside the repository;
+system canon is English, arbitrary project/owner language comes from profile
+`language` with English fallback, and demo data is English. Core-purity checks
+reject hardcoded repository addresses, home/drive paths, and private infrastructure
+names; the owner's private-name inventory is not embedded in core.
+The same privacy rule applies to tracker content: `templates/issue-style.md`.
 
-**Личное живёт в профиле, ядро остаётся общим.** Это условие разработки: каждая
-правка проверяется вопросом, сможет ли ей воспользоваться посторонний. Площадки,
-бот и предпочтения владельца задаются в личном профиле вне репозитория, канон
-системы — английский. Проверяется тестом: в командах, шаблонах и канале не должно
-быть ни зашитого адреса репозитория, ни домашних путей, ни путей с буквой диска,
-ни имён личной инфраструктуры владельца (их список лежит у владельца, а не в
-ядре — иначе он сам оказался бы в ядре). То же правило распространяется на
-задачи, которые система заводит в трекере: стандарт — `templates/issue-style.md`.
+## Borrowed from spec-kit and added here
 
-## Что взято у spec-kit, а что добавлено
+The conceptual starting point was MIT-licensed
+[github/spec-kit](https://github.com/github/spec-kit).
+Borrowed phase structure: constitution → spec → plan → tasks → implementation →
+reconciliation; two source-derived mechanics: clarification with coverage maps,
+and idempotent tracker creation using whole-ID comparisons.
 
-Прототип идеологии — [github/spec-kit](https://github.com/github/spec-kit) (MIT),
-инструмент spec-driven-разработки от GitHub. У него взята **структура фаз**
-(принципы → спека → план → задачи → реализация → сверка) и две конкретные механики,
-прочитанные в его исходниках: протокол уточняющих вопросов с картой покрытия и
-идемпотентное создание задач в трекере со сравнением идентификаторов целым словом.
+The following is the **31.07.2026 comparison, command inventory rechecked
+08.08.2026**. Recheck external tools before relying on it today.
 
-Дальше — честно, по пунктам, что у него есть и чего нет. Таблица составлена по
-исходникам spec-kit 31.07.2026 и сверена по составу его команд 08.08.2026; он
-активно развивается, поэтому у сравнения есть срок годности — перед тем как на
-него опереться, стоит перепроверить.
-
-| | spec-kit | FURCA |
+| Capability | spec-kit at that date | FURCA at that date |
 |---|---|---|
-| Фазы «принципы → спека → план → задачи → реализация → сверка» | есть | есть, те же по смыслу |
-| Исследование | **есть**: в фазе плана — снятие неясностей и поиск практик по выбранным технологиям | **до** спеки и шире: что уже готово в мире, аналоги, стек; заканчивается развилками для разговора с владельцем |
-| Уточняющие вопросы | сильный протокол: карта покрытия, лимит вопросов, рекомендация к каждому | заимствован в анкету; отдельного прохода по спеке нет |
-| Анкета и инвентарь доступов | **нет** | ключевой артефакт; каждый доступ со смоук-командой |
-| Стартовое состояние проекта как правила ветвления | нет | есть, десять состояний |
-| Автономная стройка через сессии | **нет**: реализация — исполнение задач в сессии | есть: диспетчер, части в отдельных копиях репозитория, живучесть после падения |
-| Асинхронный канал с владельцем | нет | есть: вопросы уходят в Telegram, работа не останавливается |
-| Состояние прогона как первый класс | tasks.md — чеклист | статусы задач, журнал, очередь вопросов, журнал решений с пометкой «принято без владельца» |
-| Сверка построенного со спекой | есть: оценивает кодовую базу, дописывает недостающие задачи | есть, плюс требование **свежего агента** и **щупать продукт**, а не читать код; лимит итераций |
-| Раскатка на площадку | нет, заканчивается реализацией | есть, с перепроверкой доступов и обязательным «да» владельца |
-| Разбор прогона → задачи в свой беклог | нет | есть: система заводит задачи на собственные шероховатости |
-| Модели по ролям | нет, инструмент-агностик | есть у агентов стройки: модель роли лежит в её определении (`agents/`) и применяется сама; раскладка — лестница «Opus — дирижёр, Sonnet — исполнитель, Haiku — бегун» (блок-агент на sonnet, сложный блок и эскалация — на opus, читатель `lector` — на haiku). Модель главной сессии система задать не может — только советует владельцу |
-| Проверка кросс-консистентности артефактов, чеклисты качества как гейт | **есть** (`analyze`, `checklist`) | **нет** |
-| Поддержка многих агентских инструментов, свой CLI, релизы, механика расширений | **есть** | нет: только Claude Code, установка симлинками |
-| Полевой опыт | огромный: 125 тысяч звёзд (08.08.2026), живые пользователи, поддержка GitHub | **один служебный прогон на выбрасываемом проекте плюс первый живой, который идёт прямо сейчас** |
+| Constitution/spec/plan/tasks/implementation/reconciliation | yes | same phase meaning |
+| Research | yes, technology ambiguity and practices during planning | before spec; reusable solutions, competitors, stack; owner choices at the end |
+| Clarification | strong coverage map, limits, recommendation per question | adapted for intake, no separate spec clarification pass |
+| Intake/access inventory | no | central artifact, smoke command per resource |
+| Starting-state branching | no | ten conditions |
+| Autonomous cross-session build | no; tasks executed in the current session | dispatcher, isolated blocks, failure recovery |
+| Asynchronous owner channel | no | Telegram questions without blocking unrelated work |
+| First-class run state | tasks checklist | statuses, log, queue, autonomous decision records |
+| Spec reconciliation | codebase analysis and missing tasks | fresh reviewer exercising product; iteration ceiling |
+| Target deployment | no, ends at implementation | renewed access checks and mandatory owner approval |
+| Retrospective into own backlog | no | yes |
+| Role models | tool-agnostic | models in `agents/`; Opus dispatcher recommendation, Sonnet ordinary block, Opus hard/escalated block, Haiku `lector`; owner controls main session |
+| Cross-artifact analysis/quality checklists as gate | `analyze`, `checklist` | absent in that early snapshot; later package/coverage checks are in current source |
+| Multiple agent tools, CLI, releases, extensions | yes | originally Claude-only symlinks; current Codex support is separate |
+| Field experience | approximately 125 thousand stars on 08.08.2026, users, GitHub support | one disposable trial and an initial live pilot at that time |
 
-## Так сильнее или нет
+### Which is stronger?
 
-**Не сильнее. Другая ось.**
+The original comparison found different optimization axes.
+spec-kit emphasizes portable discipline across tools/stacks and teams, artifact
+consistency, and checklist gates. FURCA emphasizes one owner's absence:
+front-load context including infrastructure, decide delegated choices, and keep
+building. Early FURCA traded portability for autonomy rather than superseding
+spec-kit. Its artifact-checking gaps and limited field experience were genuine
+disadvantages; later local checks do not reproduce another project's field history.
 
-spec-kit оптимизирован под **переносимую дисциплину**: один и тот же
-spec-driven-процесс в любом агентском инструменте, с гейтами качества и проверкой
-согласованности артефактов. Это инструмент для команд и для разных стеков.
+## Build independently or extend spec-kit?
 
-FURCA оптимизирован под **одного человека и его отсутствие**: собрать максимум
-контекста на входе (включая инфраструктуру, которая обычно всплывает в конце),
-решить самому всё, что можно решить, и строить дальше, пока владелец занят. Это не
-улучшение spec-kit, а другой набор компромиссов: узкий, привязанный к одному
-инструменту, зато автономный.
+### Additions that could have been layered on top
 
-По двум пунктам spec-kit прямо сильнее, и это стоит признать: у него есть проверка
-согласованности артефактов и чеклисты, гейтящие реализацию, — у FURCA такого нет
-вовсе. И у него есть то, чего не купить кодом: реальный полевой опыт.
+Seven of nine original additions were straightforward extensions:
 
-## Стоило ли писать своё, а не надстроить spec-kit
-
-Разбор по существу, без защиты сделанного.
-
-### Что из наших добавлений легло бы поверх spec-kit
-
-Почти всё. Из девяти добавлений **семь — надстройки**, которые не требуют менять
-его поведение:
-
-| Добавление | Легло бы поверх? |
+| Addition | Could be layered? |
 |---|---|
-| Анкета с проверкой доступов | **да**, и для этого у spec-kit есть штатная точка: механика хуков позволяет выполнить свою команду перед созданием спеки |
-| Исследование до спеки | **да**, тем же способом |
-| Брейншторм по развилкам | **да**, отдельной командой между исследованием и спекой |
-| Раскатка на площадку | **да**, отдельной командой после реализации |
-| Разбор прогона → задачи в беклог | **да** |
-| Модели по ролям | **да**, это забота инструмента, а не процесса |
-| Стартовое состояние как правила ветвления | **да**, это часть анкеты |
-| Состояние прогона (статусы, журнал, решения) | **частично**: их файл задач — чеклист без статусов. Пришлось бы держать своё состояние рядом с их, то есть две правды об одной задаче |
-| **Автономная стройка** | **нет.** Диспетчер с параллельными частями в отдельных копиях репозитория, приёмкой, асинхронными вопросами и живучестью после падения **заменяет** их фазу реализации, а не дополняет её |
+| Intake/access checks | yes, hooks before spec creation |
+| Research before spec | yes, same mechanism |
+| Brainstorming choices | yes, separate command between research/spec |
+| Deployment | yes, after implementation |
+| Retrospective/backlog | yes |
+| Role models | yes, a host-tool concern |
+| Starting-state branches | yes, part of intake |
+| Run state/status/log/decisions | partially; maintaining it beside a checklist creates competing task truths |
+| **Autonomous building** | **no**: dispatcher, parallel worktrees, acceptance, asynchronous questions, recovery replace implementation rather than decorate it |
 
-То есть замечание в основном верно: анкету — главный артефакт системы — можно
-было сделать поверх, и она бы работала. Не легла только автономная стройка. Но она
-и есть то, ради чего всё затевалось.
+The intake could have worked on spec-kit. Autonomous building could not simply
+be an additive phase, and that was the purpose.
 
-### Отсюда вывод: правильность решения зависит от цели
+### Correctness depends on the goal
 
-- **Если цель была «писать спеки дисциплинированнее»** — spec-kit плюс наша анкета
-  был **строго лучше**. Мы бы получили их отлаженный протокол уточнений, проверку
-  согласованности артефактов и чеклисты-гейты бесплатно, а потратили бы день вместо
-  двух.
-- **Если цель была «строит, пока меня нет»** — spec-kit этого не делает, и надстроить
-  это нельзя: их фаза реализации исполняет задачи в текущей сессии. Тут своё
-  оправдано.
+For more disciplined specifications, spec-kit plus this intake would have been
+strictly better: mature clarification, consistency checks, checklist gates,
+roughly one day rather than two. For building while the owner is away, independent
+implementation was justified because the existing implementation phase operated
+within one session. The second was the goal; it should have been evaluated
+**before**, not after development.
 
-Цель была вторая. Но проверять это надо было **до** написания, а не после.
+### What was lost
 
-### Чего мы лишились
+- Cross-artifact consistency and checklist gates before implementation in the early version.
+- Their separate spec-clarification pass; only ideas were adapted to intake.
+- Separate data-model and contract planning artifacts.
+- Prompts shaped by tens of thousands of real runs rather than one trial.
+  Effort alone cannot replace field experience.
 
-Это реальная цена, и она не в потраченном времени:
+### What was avoided
 
-- **проверки согласованности артефактов и чеклистов как гейта** перед реализацией —
-  у нас этого нет вовсе, а механизм полезный;
-- **их протокола уточняющих вопросов** как отдельного прохода по спеке (мы взяли
-  идеи в анкету, но не сам проход);
-- **артефактов планирования** — модели данных и контрактов отдельными файлами;
-- **полевого опыта.** Их промпты обкатаны десятками тысяч прогонов, наши — одним.
-  Это главная потеря, и её нельзя закрыть усердием.
+- Portability machinery: scripts in three languages, command placeholders,
+  templates for roughly fifteen agent tools, unnecessary for the original
+  one-owner/one-tool setting.
+- Permanent merge conflicts in a fork replacing the implementation phase.
 
-### Чего избежали
+### Actual initial cost
 
-- **Чужой машинерии под переносимость.** spec-kit держит скрипты на трёх языках,
-  плейсхолдеры имён команд и шаблоны под полтора десятка агентских инструментов —
-  всё это надо понять, прежде чем расширять, и всё это для одного человека на одном
-  инструменте бесполезно.
-- **Вечных конфликтов слияния.** Форк, в котором заменена фаза реализации, придётся
-  сращивать с их обновлениями всё время существования проекта.
+Two days, 43 commits: roughly 2400 instruction/template lines and 471 Bash lines,
+half tests. These are historical costs of the decision and are not recalculated
+as the system grows. The later notification service added Python dependencies;
+current executable adapters/guards are documented separately.
 
-### Что это стоило по факту
+The side effect was **seventeen documented system failure modes with fixes**,
+portable to another foundation, including a future spec-kit migration.
 
-Первая версия — два дня и 43 коммита: примерно 2400 строк текста (команды и
-шаблоны) и 471 строка bash, из них половина тесты. Цифры относятся к решению
-«писать своё», поэтому дальше не пересчитываются; что выросло с тех пор — канал
-уведомлений, отдельная служба на Python. Зависимостей у самой системы нет;
-поддерживать в смысле кода почти нечего.
+### The real process mistake
 
-Побочный результат: **семнадцать задокументированных режимов отказа с
-исправлениями**, найденных обкаткой. Они переносятся на любую основу, в том числе
-на spec-kit при переезде.
+The alternative was not evaluated first. Reading hooks and identifying intake as
+an extension would have taken roughly half an hour and made either decision
+defensible. The choice fit the goal but the decision process was incomplete.
 
-### Настоящая ошибка
+### Direction
 
-Не в том, что построили своё, а в том, что **альтернативу не оценили**. Прочитать их
-механику хуков и понять, что анкета встаёт поверх, стоило бы получаса. Тогда решение
-было бы защитимым в любую сторону; сейчас оно принято по здравому смыслу и оказалось
-правильным по цели, но не по процессу.
+Do not rewrite solely because an alternative exists. The original next step was
+to adopt artifact consistency and checklist gates:
+[issue #16](https://github.com/GarroV/furca/issues/16).
+Consult current source/tracker rather than assuming the early gap is still open.
 
-### Что делать сейчас
+If broad agent-tool portability becomes essential, reconsider spec-kit as a
+foundation; text templates can move largely intact. Current Claude/Codex adapters
+already share one canonical process without sharing credentials or model policy.
 
-Не переписывать. Но забрать у них два механизма, которых нам не хватает: проверку
-согласованности артефактов и чеклисты как гейт перед стройкой —
-[задача #16](https://github.com/GarroV/furca/issues/16).
+## Evidence and its limits
 
-И держать в голове точку переезда: **если когда-нибудь понадобится переносимость
-между агентскими инструментами** — вот тогда spec-kit как основа станет оправданным,
-и наши шаблоны переедут почти целиком, потому что они текст, а не код.
+A **disposable URL-shortener trial** exercised idea-to-product without owner
+presence. The product was deleted; evidence is retained in
+[docs/runs/2026-07-30-smoke-urlshort/](runs/2026-07-30-smoke-urlshort/).
+Its recorded outcome was a working product, 120 tests, 99% coverage, and a
+real-browser clicked-through scenario. These numbers describe that run, not
+today's completion standard.
 
-## Что проверено, а что нет
+That run established:
+- **Agent failure did not lose work**: commits/block state survived, exercising
+  frequent commits and incremental state.
+- **Acceptance can reject work**: a block decided an owner question and violated
+  HTTP semantics, and was returned.
+- **Independent reconciliation finds missing behavior**: a must-story passed
+  earlier formal checks but was not implemented.
+- **File-based recovery works**: a fresh agent reconstructed state without
+  reading product code.
+- **System feedback closes**: discovered system defects became backlog issues
+  and were fixed.
 
-Система прогнана целиком на **служебном проекте** — сокращалке ссылок, которую
-специально построили на выброс: от одной фразы до работающего продукта, без
-владельца. Продукт удалён после прогона; журнал стройки и разбор сохранены в
-[docs/runs/2026-07-30-smoke-urlshort/](runs/2026-07-30-smoke-urlshort/) — по журналу
-утверждения ниже можно проверить, а не принимать на слово. Продукт получился
-рабочий: 120 тестов, покрытие 99%, сквозной сценарий проверен в живом браузере
-настоящими кликами.
+It did **not** establish:
+- **Human intake usability**: prepared executor answers test wording/structure,
+  not whether a real owner understands the questions.
+- **Real target deployment**: no target existed.
+- **A completed live pilot**: the first started 07.08.2026 and was still ongoing
+  when this evidence was recorded.
+- **Channel protocol exercised by a build**: both-way manual transport checks
+  on 07.08.2026 did not prove build integration.
+- **Full local-channel Telegram exchange**: on 08.08.2026 Docker/HTTP tests
+  checked secret rejection, inbox behavior, and honest `503` for an invalid token.
+  Telegram delivery was deliberately omitted to avoid displacing a live listener.
 
-Что этот прогон **доказал**:
+Seventeen system defects were found by execution, not code reading; six occurred
+while following instructions exactly. Examples: always-green access probes,
+research reports silently missing a third of directions, a falsely stopped
+server checked by exit code rather than port, and an invisible final phase absent
+from the graph. Later live evidence is recorded separately; this translation does
+not claim a new interview, audit, deployment, or model run.
 
-- **работа не теряется при падении агента** — агент умер посреди задачи, уцелели
-  коммиты и его журнал; правила «коммить мелко» и «вести журнал по ходу»
-  отработали на настоящем падении;
-- **приёмка отклоняет работу** — одна часть была **не принята** и возвращена:
-  агент решил вопрос, вынесенный владельцу, и нарушил при этом стандарт HTTP;
-- **сверка со спекой свежим взглядом находит недострой** — нашла недоделанную
-  обязательную историю, которую пропустили все проверки до неё, потому что
-  формальный список готовности её не требовал;
-- **восстановление работает** — агент, получивший только каталог проекта и фразу
-  «предыдущая сессия умерла», восстановил всю картину, **не открыв ни строки кода
-  продукта**;
-- **петля обратной связи замкнута** — по итогам прогона задачи на шероховатости
-  самой системы заведены в её беклоге и закрыты.
+## Operational limitations and mechanisms
 
-Что прогон **не доказал** и о чём надо помнить:
+- **Client integration is runtime-specific.** Original Claude uses symlinks;
+  Codex uses generated native roles/skills/hooks around shared source. Neither
+  installation alone proves live client trust/execution; see runtimes documentation.
+  The channel is optional and deployed separately.
+- **The active machine/session must remain available during work.**
+- **One English canon**, arbitrary owner/project `language`, English fallback;
+  English demo data. Command/template bodies and these entry-point documents
+  are translated; legacy input aliases/protocol literals remain data.
+- Designed for one owner, profile, question queue, and dispatcher. Multiple
+  dispatchers editing the same project are outside the supported model.
+- Autonomy concentrates both value and risk and has less external field evidence.
 
-- **анкета не проверена на живом человеке.** За владельца отвечал исполнитель
-  заготовленными ответами. Это проверяет формулировки, но не понятность — а
-  понятность и есть главное в анкете;
-- **раскатка ни разу ничего не раскатывала**: настоящей целевой площадки не было.
-  Это самая непроверенная часть;
-- **пилот на настоящем проекте не завершён.** Служебный прогон — репетиция; первый
-  живой прогон начался 07.08.2026 и идёт, выводы по нему делать рано. Что он уже
-  дал — задачи на саму систему в её беклоге;
-- **канал не проверен стройкой.** Развёрнут 07.08.2026 и проверен в обе стороны
-  вручную с рабочей машины, но ни одна стройка через него ещё не написала. До
-  этого момента правильнее считать проверенным транспорт, а не протокол;
-- **локальный режим канала проверен наполовину.** 08.08.2026 он поднят на рабочей
-  машине обычным Docker и проверен по HTTP: доступ без секрета отбит, очередь
-  ответов отвечает, а на заведомо нерабочем токене проверка живости честно вернула
-  `503` с причиной от Telegram, вместо того чтобы отрапортовать «ок». Сам обмен
-  сообщениями на этом пути не гонялся намеренно: второй слушатель того же бота
-  выбил бы живой канал — то есть проверен весь путь, кроме телеграмного плеча.
+### Continuity is a harness mechanism
 
-Счёт дефектов, найденных обкаткой: **семнадцать в самой системе**, и все
-семнадцать — запуском, ни один не нашёлся бы чтением кода. Шесть из них — в действиях, выполненных строго по
-инструкции, то есть инструкция их допускала. Примеры: проверка доступа, которая
-проходит всегда; отчёт исследования, который выглядит полным без трети данных;
-«сервер остановлен», который был ложью, потому что проверялся код команды, а не
-порт; фаза, невидимая в графе задач, из-за которой следующая сессия сочла бы работу
-законченной.
+A text-only Claude response ends a turn. Before 22.08.2026, background-agent
+completion could not wake gaps between blocks. `hooks/keep-building.py` now
+holds `Stop` while actionable work remains. Installer registration in
+`~/.claude/settings.json` takes effect only for newly started sessions.
 
-## Ограничения
+Marker ownership is captured from dispatcher environment at `--start`, not the
+first session to hit Stop: a neighboring session seized it on 15.09.2026.
+The guard intentionally releases stalled work so a visible stop replaces an
+idle loop. Since 17.09.2026, pending inbox answers can hold a turn even during
+active blocks; one reply had waited 2.5 hours (#118). At most once per answer
+batch/minute avoids unnecessary owner turns; HTTP checks happen inside the hook,
+not model context.
 
-- Только Claude Code. У самой системы ни CLI, ни версий, ни установки, кроме
-  симлинков; отдельно разворачивается лишь канал уведомлений — контейнером на
-  площадке владельца, и он необязателен.
-- Стройка идёт на машине владельца, и её нельзя закрывать, пока она работает.
-- Язык системы — английский; язык разговора с владельцем и документов его проекта
-  задаётся ключом `language` в профиле. Демонстрационные данные в построенных
-  продуктах — всегда английские. На 13.08.2026 переведены определения ролей и
-  ключи настроек; тела команд и шаблонов ещё русские — это работа, а не замысел.
-- Рассчитано на одного владельца: один профиль, одна очередь вопросов, одна
-  машина-диспетчер. Двое над одним проектом — вне текущей версии.
-- Автономность — самая рискованная часть и одновременно самая ценная: именно в ней
-  сконцентрировались найденные дефекты, и именно её меньше всего защищает чужой
-  опыт.
-- **Непрерывность стройки — это механизм харнесса, а не решимость модели.** Ход в
-  Claude Code заканчивается на первом же текстовом ответе без вызова инструмента,
-  и до 22.08.2026 стройку возвращало к работе только пробуждение сессии по
-  завершении фонового агента — то есть она рвалась ровно в стыке между частями,
-  где живых агентов нет. Теперь ход удерживает сторож на событии `Stop`
-  (`hooks/keep-building.py`), пока в графе есть доступная задача. Отсюда два
-  следствия, о которых надо знать: сторож регистрируется в `~/.claude/settings.json`
-  установщиком, а хуки харнесс снимает снимком **на старте сессии** — в открытом
-  окне механизм не работает до перезапуска; владелец маркера стройки записывается
-  в момент `--start` из окружения сессии-диспетчера, потому что «первая сессия,
-  дошедшая до `Stop`» — это не диспетчер, и 15.09.2026 маркер перехватила соседняя
-  сессия того же проекта; и он намеренно отпускает стройку,
-  которая несколько ходов не двигается, потому что видимая остановка лучше сессии,
-  крутящейся вхолостую. С 17.09.2026 он смотрит ещё и в канал: непрочитанный ответ
-  владельца удерживает ход даже при живом блоке. Раньше забор входящих был привязан
-  к приёмке блока, а пока блок идёт, приёмки не случается — ответ пролежал 2.5 часа
-  (#118). Цена удержания — лишний ход владельца, поэтому платим за набор ответов
-  один раз и в канал не ходим чаще раза в минуту; сам запрос идёт внутри хука,
-  токенов не стоит и в контекст не попадает. С 30.08.2026 он смотрел и на лимит подписки:
-  когда худшее окно выбрано за порог, ход удерживался ради записи состояния.
-  **Механизм снят 25.09.2026 решением владельца**, дословно: «надо смириться что
-  идем до отказа волны и сохранять прогресс с какой-то регулярностью». Причина —
-  снимок расхода в `~/.claude.json` не описывает эту сессию: работа идёт через
-  оркестратор, подписки переключаются, в файл пишут сессии разных учёток
-  (`GarroV/dotfiles#22`), а харнесс обновляет его рывками (замерены сутки и двое
-  суток). Решения по такому числу ошибались в обе стороны и обе дорого: 20.09 на
-  выбранном окне сторож молчал и волна дошла до отказа API (#151), 23.09 свернул
-  стройку на пустом окне и предписал вернуть `in_progress → todo` при живых
-  агентах (#156). Теперь обрыв не предсказывается, а удешевляется: состояние
-  диспетчера коммитится по ходу, и напоминание об этом **повторяется** каждые два
-  хода расхождения с HEAD, пока состояние не окажется в коммите.
-- **След блока считается убранным, только когда это доказано.** Копия
-  репозитория, стенд в Docker и процессы, которые копия подняла, — три разные
-  вещи, и уходят они по-разному. Правило «влей и убери копию» стояло в скилле с
-  самого начала, но его никто не проверял: разбор папки проектов 03.09.2026 нашёл
-  пять брошенных копий блоков, в двух лежала неслитая работа — код существовал
-  только в ветке блока, а граф две с половиной недели показывал его задачи
-  `in_progress`. Обратный случай измерен 11.09.2026: копию сняли правильно, а
-  `next-server` держал свой порт через час после приёмки, указывая `cwd` в
-  каталог, которого уже нет, — в `git worktree list` такого нет, в `docker ps`
-  нет, CPU ноль. Теперь уборка идёт по порядку (compose `down -v` → процессы
-  копии → `git worktree remove`) и заканчивается тремя пустыми выводами: копии
-  нет в `git worktree list`, никто не сидит в её каталоге, порт блока свободен.
-  Не пусто — блок не принят. Сводка о ходе стройки докладывает брошенные копии с
-  числом неслитых коммитов и сирот, переживших свою копию, — раньше о них не
-  говорил никто, и находил их владелец, разбирая папку руками. Где селить копии,
-  задаёт профиль (`worktrees_root`): копия рядом с рабочим деревом попадает под
-  обходы каталога проекта и под `git clean -xdf`.
+The 30.08.2026 allowance-threshold save mechanism was **removed by owner decision
+25.09.2026**. Usage snapshots in `~/.claude.json` mix orchestrated subscriptions,
+accounts (`GarroV/dotfiles#22`), and delayed updates measured a day or two old.
+It missed an exhausted window on 20.09 (#151) and stopped an empty window on
+23.09 while instructing resets of live-agent tasks (#156).
+Now reduce interruption cost: commit dispatcher state throughout; reminders
+repeat every two turns of HEAD divergence until committed.
 
-- **Номер записи в файлах состояния тоже держит механизм.** Пока идёт стройка,
-  в `tasks.md`, `questions.md` и `decisions.md` пишут двое — диспетчер и сессия
-  владельца, — и каждый берёт «следующий свободный» по тому состоянию файла,
-  которое видит у себя. Git сливает такие строки без конфликта: они ложатся в
-  разные места таблицы. 06.09.2026 так появились два D032, два D033, два T074 и
-  два T075, а проверка целостности осталась зелёной — ссылки разрешались, только
-  вели не туда. Теперь столкновение видно в момент записи
-  (`hooks/guard-state-ids.py` не пропускает правку, объявляющую уже занятый
-  номер, и называет следующий свободный), а после слияния веток блоков его ловит
-  `test/state-format.test.sh`. Второй писатель — не повод для запрета, а повод
-  сказать словом: владелец в своём проекте хозяин, поэтому правка из чужой сессии
-  проходит с предупреждением.
+### Cleanup requires proof
 
-- **Состав коммита и ширина волны — тоже механизмы, а не правила.** Стройка живёт
-  в общем рабочем дереве, где рядом идёт работа владельца, и дважды за три дня
-  уносила чужие файлы в свои коммиты сплошным `git add`: правило «коммить
-  перечислением путей» было записано подробно и не помогло. Теперь его держит
-  страж (`hooks/guard-commit-scope.py`): во время стройки `git add -A`,
-  `git add .` и `git commit -a` не проходят, а перед коммитом показывается
-  фактический состав индекса. Второй механизм считает ширину волны от остатка
-  лимита (`hooks/guard-wave-width.py`): четыре блок-агента жгут окно вчетверо
-  быстрее одного и обрываются все разом — на проверке, которую каждый делает
-  последней. Вдали от лимита он молчит, ближе предупреждает, на исходе оставляет
-  волне одного блока — считая при этом только блок-агентов: короткие роли
-  (`norma`, `optio`, `exploratio`) живут минуты, и мерить их той же меркой значило
-  бы делать сверку экрана недостижимой, потому что закрыть её может одна `norma`,
-  а запустить её было нельзя, пока идёт блок (17.09.2026, #119). **Ширина волны по остатку лимита снята 25.09.2026** вместе с
-  остановом: она считалась по тому же снимку и по той же причине ошибалась —
-  волна сужалась до одного блока при пустом окне, а блок-агенты сворачивали
-  работу, прочитав предупреждение как запрет. От хука осталось одно правило:
-  волна, все задачи которой помечены блоком `chores`, агенту не отдаётся —
-  оснастка не бывает содержанием работы. При запуске блока он же напоминает
-  единственное, что теперь защищает от обрыва: коммит и пуш после каждой закрытой
-  задачи.
+Worktree, Docker stand, and non-Docker processes are distinct resources.
+On 03.09.2026, five abandoned copies included two with unmerged code and tasks
+in_progress for two and a half weeks. On 11.09.2026 a removed worktree left
+next-server listening an hour later with a deleted cwd, absent from both git
+worktree and Docker listings.
 
-- **Состояние стройки коммитится по ходу, а не на пороге лимита.** Решения
-  владельца, статусы задач и журнал живут в рабочем дереве в единственном
-  экземпляре, пока их не закоммитили, и любой обрыв уносит их вместе с сессией.
-  Раньше единственная точка сохранения стояла на пороге лимита — то есть ровно
-  там, где у сессии меньше всего шансов её исполнить: порог срабатывает уже на
-  99-100%. Теперь сторож непрерывности смотрит на расхождение файлов состояния с
-  HEAD и после двух ходов подряд требует коммит — один раз за эпизод, чтобы не
-  превратиться в фон — и с 25.09.2026 напоминание **возвращается** каждые два хода,
-  пока состояние не в коммите. Раньше оно гасло после первого раза, и это было
-  верно ровно пока у стройки был останов по лимиту: он ловил бы обрыв заранее.
-  Останова больше нет, ловить нечем, и молчание сторожа означало бы заход работы,
-  которого нет нигде.
-- **Кто смотрит картинки, решает не текст правила, а третий страж.** Сверка
-  построенного экрана с эталоном обязательна — она ловит 13% дефектов, невидимых
-  ни тестам, ни сверке со спекой. Но изображение — самый дорогой объект в
-  контексте: снимок весит 30-180 тысяч токенов, остаётся до конца работы агента и
-  перечитывается на каждом его следующем ходу. Замер одной реальной стройки
-  (06.09.2026): 40 снимков стоили 132 млн токенов чтения кэша — 20% всего расхода
-  блок-агентов, целиком на opus (с 10.10.2026 блок-агенты идут на sonnet по
-  умолчанию, на opus — только блоки `Complexity: hard` и после двух возвратов с
-  приёмки; sonnet вдвое дешевле opus по каждой статье, но форма контекста
-  по-прежнему важна: снимок на sonnet всё равно перечитывается каждый ход). Неверным было не действие, а место: с 06.09.2026
-  сверку делает роль `norma` на sonnet — живёт десятки ходов вместо
-  сотен и возвращает расхождения текстом, — а чтение картинки любой другой ролью
-  во время стройки запрещает `hooks/guard-image-reads.py`. Отказ хука называет
-  замену: иначе агент решил бы, что сверка недоступна, и тихо её пропустил.
-- **Компакт для стройки безопасен, опасно окно перед ним.** Состояние живёт в
-  файлах, поэтому сжатие контекста ничего не уносит — картина восстанавливается
-  шагом 1. Уносит другое: компакт, пришедший между «результат получен» и
-  «результат записан». С 06.09.2026 сторож непрерывности читает размер контекста
-  из транскрипта (другого способа у хука нет) и, если владелец задал порог
-  автокомпакта, за десятую долю до него удерживает ход ровно один раз — ради
-  записи статусов, журнала и решений. Порог не задан — сторож молчит: дефолт
-  харнесса зависит от модели, и выдуманное значение сделало бы механизм либо
-  бесполезным, либо навязчивым.
+Cleanup order: compose `down -v` → owned processes → `git worktree remove`.
+Verify no worktree, no process cwd, and a free block port. Nonempty results mean
+not accepted. Status reports abandoned branches/commit counts and process orphans.
+Profile `worktrees_root` controls placement; siblings can be traversed by project
+tools and `git clean -xdf`.
+
+### State IDs are guarded too
+
+Parallel dispatcher/owner sessions once chose duplicate D032, D033, T074, T075
+(06.09.2026), merged without git conflict, and passed reference existence checks
+while pointing to the wrong records. `hooks/guard-state-ids.py` detects duplicate
+declarations on write, and `test/state-format.test.sh` catches them after merge.
+Owner sessions are warned rather than universally forbidden from editing their
+project. New decisions use UUID4 IDs; legacy IDs remain supported under the
+current decision-ID contract.
+
+### Commit scope and wave capacity are mechanisms
+
+Detailed named-path staging prose failed twice in three days. Now
+`hooks/guard-commit-scope.py` refuses `git add -A`, `git add .`,
+`git commit -a` during building and shows actual staged paths before commit.
+
+The old `hooks/guard-wave-width.py` narrowed waves near an allowance limit,
+counting blocks rather than short `norma`, `optio`, `exploratio` roles
+(17.09.2026, #119). It was **removed as an allowance-based limiter on
+25.09.2026**, since stale snapshots also stopped agents on empty windows.
+The guard still refuses all-`chores` waves and reminds blocks to commit/push
+each task. Current machine-capacity `max_parallel_blocks`, free-memory, and
+brief-completeness restrictions remain; see the current guard contract.
+
+### Save state throughout
+
+Owner decisions/status/log exist only in a working tree until committed.
+Saving at 99–100% allowance was too late. The guard observes divergence from HEAD
+and asks for a commit after two turns; since 25.09.2026 it **repeats** until saved,
+rather than once per episode. Without predictive shutdown, a one-shot reminder
+could lose an entire run.
+
+### Reserve images for the visual checker
+
+Screen/reference comparison detects a measured 13% of defects missed by tests/spec
+checks. But screenshots cost 30–180 thousand tokens and persist through every
+later turn. On 06.09.2026, 40 images caused 132 million cached-input tokens, 20%
+of block-agent spending on Opus. Since 10.10.2026 ordinary blocks use Sonnet,
+hard/escalated blocks Opus in the Claude policy; historical price comparisons
+are not current provider pricing. Context shape still matters.
+
+Since 06.09.2026, short-lived `norma` compares images and returns text.
+`hooks/guard-image-reads.py` forbids other build roles from reading images and
+names the supported alternative, rather than silently encouraging skipped checks.
+
+### Compaction is safe; unsaved results before it are not
+
+Recover from files (step 1), not summarized memory. A result obtained just before
+compaction but not written can disappear. Since 06.09.2026 the Claude continuity
+guard reads transcript context size and, if the owner configured a threshold,
+holds once within its final tenth to save statuses/log/decisions.
+No configured threshold means no invented harness default.
+Codex context/usage telemetry is explicitly unavailable; it does not read Claude
+transcripts or settings as a substitute.

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Целостность номеров состояния: один номер T/Q/D — одна запись.
-# Копия лежит в проекте как scripts/check-state-ids.sh и работает без FURCA:
-# в CI проекта его checkout'а нет (см. skills/admissio, skills/ordo).
-# Запуск из корня репозитория; пути можно переопределить аргументами:
+# State-ID integrity: one T/Q/D ID per record.
+# Copied to scripts/check-state-ids.sh; works without a FURCA checkout:
+# project CI has none (see skills/admissio and skills/ordo).
+# Run from repository root; arguments override file paths:
 #   check-state-ids.sh [tasks.md [questions.md [decisions.md]]]
-# Объявления: строки таблиц T/Q, а для D — таблицы и Markdown-заголовки.
-# Поддерживаются прежние Dnnn и новые D-UUID4 hex; inline-примеры не считаются.
+# Declarations: T/Q table rows; D table rows and Markdown headings.
+# Accept legacy Dnnn and D-UUID4 hex; ignore inline examples.
 set -euo pipefail
 
 TASKS="${1:-tasks.md}"
@@ -26,11 +26,11 @@ for pair in "$TASKS:T" "$QUESTIONS:Q" "$DECISIONS:D"; do
   dup_ids="$(printf '%s\n' "$ids" | sort | uniq -d)"
   if [[ -n "$dup_ids" ]]; then
     status=1
-    echo "FAIL: $file: один номер занят дважды: $(echo "$dup_ids" | tr '\n' ' ')"
-    echo "      Две ветки взяли «следующий свободный» номер каждая, а git слил строки"
-    echo "      без конфликта: ссылки на этот номер теперь ведут не в ту запись."
-    echo "      Развести: разным решениям выдать новые D-UUID4 id, задачам/вопросам — свободные номера;"
-    echo "      обновить все ссылки на них (tasks.md, questions.md, decisions.md,"
+    echo "FAIL: $file: duplicate ID: $(echo "$dup_ids" | tr '\n' ' ')"
+    echo "      Two branches each chose the next free ID and git merged their rows"
+    echo "      without conflict; references now resolve to the wrong record."
+    echo "      Repair: new D-UUID4 IDs for distinct decisions; free numbers for tasks/questions;"
+    echo "      update all corresponding references (tasks.md, questions.md, decisions.md,"
     echo "      progress.md, CHANGELOG.md)."
   fi
 done

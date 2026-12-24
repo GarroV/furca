@@ -1,89 +1,84 @@
-# Гейты качества: Deno
+# Quality gates: Deno
 
-Сверено 26.08.2026. Источники, версии и способ перепроверки —
+Checked 26.08.2026. Sources, versions, and recheck procedure:
 `docs/research/2026-08-26-quality-gates.md`.
 
-Особенность стека: три роли из шести закрыты самим рантаймом, без зависимостей.
-Три закрыты плохо — и это надо знать заранее, а не выяснять на приёмке. Проверено
-на deno 2.8.3.
+The runtime covers three of six roles without dependencies and covers three
+poorly. Know the gaps before acceptance. Verified on deno 2.8.3.
 
-## Обязательный набор
+## Mandatory set
 
-| Роль | Команда | Примечание |
+| Role | Command | Note |
 |---|---|---|
-| Формат | `deno fmt --check` | встроено |
-| Линт | `deno lint` | встроено; наборы правил и исключения — в `deno.json` |
-| Типы | `deno check` | встроено; проверяет и удалённые модули |
-| Тесты | `deno test --coverage=cov` | встроено |
-| Порог покрытия | `deno coverage --lcov --output=cov.lcov cov` плюс порог по отчёту | пробел, см. ниже: своего порога у рантайма нет |
-| Мёртвый код | пробел, см. ниже | |
-| Границы | пробел, см. ниже | |
+| Formatting | `deno fmt --check` | built in |
+| Lint | `deno lint` | built in; rule sets and exclusions in `deno.json` |
+| Types | `deno check` | built in; also checks remote modules |
+| Tests | `deno test --coverage=cov` | built in |
+| Coverage floor | `deno coverage --lcov --output=cov.lcov cov`, then check report | gap below: runtime has no floor |
+| Dead code | gap below | |
+| Boundaries | gap below | |
 
-## Три пробела и что с ними делать
+## Three gaps and how to address them
 
-**Порог покрытия.** У `deno coverage` нет флага порога: `--threshold=N` кончается
-`error: unexpected argument`. Без внешней проверки команда печатает отчёт и
-**всегда** завершается успешно — роль выглядит закрытой, а не закрыта. Порог
-считается по lcov-отчёту: строк найдено (`LF`) против строк покрыто (`LH`).
+**Coverage floor.** `deno coverage` has no threshold flag:
+`--threshold=N` fails with `error: unexpected argument`. Without an external
+check it prints a report and **always succeeds**, leaving the role unfulfilled.
+Compute the floor from lcov lines found (`LF`) and lines hit (`LH`).
 
 ```sh
 #!/usr/bin/env sh
-# gate-coverage.sh N [отчёт] — красный, если покрытие строк ниже N процентов.
+# gate-coverage.sh N [отчёт] — fail if line coverage is below N percent.
 set -eu
-MIN="${1:?порог в процентах}"; REPORT="${2:-cov.lcov}"
+MIN="${1:?threshold in percent}"; REPORT="${2:-cov.lcov}"
 awk -F: -v min="$MIN" '
   /^LF:/ { found += $2 }
   /^LH:/ { hit   += $2 }
   END {
-    if (found == 0) { print "покрытие: нет данных — отчёт пуст"; exit 1 }
+    if (found == 0) { print "coverage: no data — empty report"; exit 1 }
     pct = hit * 100 / found
-    printf "покрытие строк: %.1f%% (порог %s%%)\n", pct, min
+    printf "line coverage: %.1f%% (floor %s%%)\n", pct, min
     if (pct + 0.0001 < min) exit 1
   }' "$REPORT"
 ```
 
-Пустой отчёт — красный, а не «ноль найденных, значит всё покрыто»: иначе
-сломавшийся прогон тестов выглядел бы как успешный гейт. Проверено на deno 2.8.3:
-50% при пороге 80 — `exit=1`, при пороге 50 — `exit=0`, дописанный тест поднимает
-до 83.3%, пустой отчёт — `exit=1`.
+An empty report fails; zero found does not mean everything covered. Otherwise a
+broken test run appears successful. Verified on deno 2.8.3: 50% with floor 80 gives
+`exit=1`; floor 50 gives `exit=0`; an added test raises coverage to 83.3%;
+an empty report gives `exit=1`.
 
-**Мёртвый код.** Готового аналога нет. Что работает: `deno info <точка входа>`
-строит граф модулей — файл проекта, которого в графе нет, не используется.
-Проверка сводится к сравнению графа со списком файлов и делается скриптом на
-десяток строк, а не инструментом. Если проект живёт в npm-совместимом режиме
-(`node_modules`, `package.json`), подходит `knip`.
+**Dead code.** No ready-made equivalent exists. `deno info <точка входа>`
+builds a module graph; a project file absent from it is unused. Compare the graph
+to the file list with a roughly ten-line script rather than another tool.
+For npm-compatible projects (`node_modules`, `package.json`), `knip` works.
 
-**Границы модулей.** Установившегося инструмента нет: анализаторы графа
-рассчитаны на относительные и пакетные импорты, а не на URL. Что работает:
-держать межблочные импорты только через точку входа блока (`mod.ts`) и
-проверять запретом на глубокие пути тем же скриптом над `deno info`. Правило
-формулируется из графа блоков техплана так же, как в остальных стеках, —
-меняется только способ проверки.
+**Module boundaries.** No established tool: graph analyzers expect relative and
+package imports, not URLs. Keep inter-block imports through each block's entry
+point (`mod.ts`); forbid deep imports with the same `deno info` graph script.
+Derive the rule from the technical plan's block graph as for other stacks;
+only enforcement differs.
 
-Пробел закрывать самописным скриптом в проекте, а не тянуть инструмент из
-другого рантайма: `dependency-cruiser` разберёт локальные файлы и молча
-пропустит все URL-импорты, то есть даст ложное «нарушений нет».
+Fill gaps with a project script rather than importing another runtime's tool:
+`dependency-cruiser` reads local files but silently skips URL imports, yielding
+a false clean result.
 
-## Ловушки
+## Pitfalls
 
-- Флага порога у `deno coverage` **нет** — ни `--threshold`, ни аналога; список
-  флагов смотреть `deno coverage --help` при обновлении рантайма. Ошибочный
-  флаг падает громко (`unexpected argument`), но починка «убрать флаг» оставляет
-  прогон без порога, и он становится зелёным всегда.
-- `deno check` без аргументов проверяет не всё: указывать точки входа явно.
-- Правила `deno lint` включаются наборами (`tags`) и по одному; список
-  доступных — `deno lint --rules`. Проверять его при обновлении рантайма:
-  правила добавляют между версиями.
+- `deno coverage` has **no** threshold flag, neither `--threshold` nor an
+  equivalent. Recheck `deno coverage --help` on runtime updates. An unsupported
+  flag fails loudly (`unexpected argument`); simply removing it silently removes
+  the floor and leaves an always-green command.
+- Bare `deno check` does not check everything: specify entry points.
+- `deno lint` enables rules through `tags` and individually; list them with
+  `deno lint --rules`. Recheck on updates because rules are added between versions.
 
-## Ситуативные
+## Conditional
 
-| Проверка | Чем | Условие |
+| Check | Tool | Condition |
 |---|---|---|
-| Диф контракта API | `oasdiff` на сгенерированной схеме | фронт и бэк раскатываются раздельно |
-| Бюджеты | Lighthouse CI | есть живой трафик и веб-интерфейс |
-| Доступность | axe в браузерном прогоне | появились экраны |
+| API contract diff | `oasdiff` on generated schema | frontend and backend deploy separately |
+| Budgets | Lighthouse CI | live traffic and a web interface |
+| Accessibility | axe in a browser run | screens exist |
 
-Мутационного прогона зрелого уровня для этого рантайма нет. Если критичный
-модуль есть, а инструмента нет — остаётся правило из принципов проекта:
-проверка, которая не падает на испорченном входе, — не проверка; порчу вносить
-вручную и подтверждать, что она применилась.
+There is no mature mutation runner for this runtime. For a critical module
+without a tool, apply the constitution's rule: a check that passes corrupted
+input is not a check. Introduce corruption manually and verify it applied.

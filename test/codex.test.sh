@@ -34,9 +34,9 @@ with tempfile.TemporaryDirectory() as tmp:
         assert d['developer_instructions'] and d['model_reasoning_effort']
         if name == 'artifex-hard': assert d['model'] == 'gpt-6-astra'
     fabrica = (codex/'skills/fabrica/SKILL.md').read_text()
-    assert '5а. **Контекст Codex.**' in fabrica
+    assert '5a. **Codex context.**' in fabrica
     assert "'.claude'/'settings.json'" not in fabrica and '~/.claude' not in fabrica
-    assert 'нативная роль `artifex-hard`' in fabrica
+    assert 'native role `artifex-hard`' in fabrica
     assert '\nmodel: gpt-6.1-sol\n' in (codex/'furca/runtime/agents/artifex.md').read_text()
     config=(codex/'furca/runtime/config.defaults.md').read_text()
     assert '## Codex models' in config and 'Opus 5.5' not in config

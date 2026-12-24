@@ -1,179 +1,165 @@
-<!-- Фикстура: анкета, заполненная для проекта с нуля («есть только идея»). Сухой прогон шаблона templates/intake.md на самом простом стартовом состоянии. Пара к test/fixtures/intake-brownfield.md, где проверяется противоположный случай — уже работающий продукт. Данные вымышленные. -->
+<!-- Synthetic greenfield intake: only an idea exists. Exercises templates/intake.md from the simplest starting point; paired with test/fixtures/intake-brownfield.md for an existing product. -->
 
-# Анкета проекта
+# Project intake
 
-URL shortener — сокращалка ссылок. Заполнено 29.07.2026.
+URL shortener. Completed 29.07.2026.
 
-## Как заполнять
+## How to fill this in
 
-<!-- В реальном проекте эта секция остаётся из шаблона без изменений; здесь сохранена, чтобы фикстура была валидным экземпляром анкеты. -->
+<!-- Real projects retain the template's instructions unchanged; this section keeps the example structurally valid. -->
 
-Правила заполнения — по шаблону: сначала секция 0, готовый текст читается до
-вопросов, «не знаю» уходит в исследование, «решай сам» — в дефолт с записью в
-`decisions.md`, пропущенная секция помечается причиной, значения секретов в
-анкету не пишутся.
+Section 0 first; read provided material before questions; unknowns go to research,
+delegated choices to defaults in `decisions.md`; label inapplicable sections
+with reasons; never store secret values in the intake.
 
-## 0. Стартовая точка
+## 0. Starting point
 
-| Что | Есть? | Где / что именно |
+| Asset | Exists? | Location / details |
 |---|---|---|
-| Только идея, больше ничего | **да** | одна фраза в переписке: «сокращалка ссылок с API и мини-страницей» |
-| Написанный текст: ТЗ, спека, PRD, переписка, расшифровка голосового | нет | — |
-| Работающий продукт или его часть | нет | — |
-| Код без работающего продукта: наработки, прототип, скрипты | нет | — |
-| Данные: дамп базы, таблицы, файлы, выгрузки | нет | — |
-| Дизайн: макеты, бренд-гайд, палитра, шрифты | нет | — |
-| Живые пользователи | нет | — |
-| Аналог, который нужно повторить | нет | — |
-| Готовый контракт: чужой API, схема обмена, формат файлов | нет | — |
-| Срок или событие, к которому нужно успеть | нет | — |
+| Only an idea, nothing else | **yes** | a short-link service with API and a small page |
+| Written material: requirements, spec, PRD, correspondence, voice transcript | no | — |
+| A working product or part of one | no | — |
+| Code without a working product: prototypes, scripts, earlier work | no | — |
+| Data: database dump, spreadsheets, files, exports | no | — |
+| Design: mockups, brand guide, palette, fonts | no | — |
+| Live users | no | — |
+| A reference product to reproduce | no | — |
+| An existing contract: external API, exchange schema, file format | no | — |
+| A deadline or event to meet | no | — |
 
-- `[owner]` **Что делать с существующим кодом.** Не применимо — кода нет.
-- `[owner]` **Чей продукт.** Личный, учебный: нужен для обкатки самой системы.
-- `[owner]` **Кто ещё будет трогать код.** Никто, только владелец.
+- `[owner]` **Existing code decision.** Inapplicable: no code.
+- `[owner]` **Ownership.** Personal educational project to exercise the system.
+- `[owner]` **Other contributors.** None, only the owner.
 
-### Что меняется дальше в зависимости от ответов
+### How answers change the remaining questions
 
-Сработало одно правило: **«только идея» → анкета проходится целиком**, ничего не
-снимается. Ветки «нельзя ломать», «данные», «дизайн», «готовый контракт» и «срок»
-не активированы.
+Only **idea → complete intake** activates. Existing-behavior, data, design,
+contract, and deadline branches do not activate.
 
-## A. Продукт
+## A. Product
 
-- `[owner]` **Проблема.** Длинные ссылки неудобно передавать в переписке и голосом,
-  а публичные сокращалки добавляют рекламные редиректы и умирают вместе с
-  сервисом. Сейчас обходятся тем, что кидают ссылку целиком и она ломается при
-  переносе строки.
-- `[owner]` **Аудитория.** Одна роль — человек, которому надо быстро получить
-  короткую ссылку. Без разделения на админов и пользователей.
-- `[owner]` **Главные сценарии.** (1) Человек вставляет длинную ссылку, получает
-  короткую и копирует её. (2) Кто-то открывает короткую ссылку и попадает на
-  исходный адрес. (3) Автор ссылки смотрит, сколько раз по ней перешли.
-- `[owner]` **Критерий успеха MVP.** Короткая ссылка создаётся за один запрос,
-  редирект работает, счётчик переходов не врёт.
-- `[owner]` **Что точно НЕ делаем в первой версии.** Аккаунты, срок жизни ссылок,
-  свои произвольные короткие коды, QR-коды, статистика по географии.
+- `[owner]` **Problem.** Long links are awkward in chat and speech; public
+  shorteners add advertising redirects and disappear with their service.
+  Currently full URLs are sent and break across line wraps.
+- `[owner]` **Audience.** One role needing a quick short link; no admin/user split.
+- `[owner]` **Scenarios.** Paste a URL, obtain/copy its short link; open a short
+  link and reach the original; view a link's visit count.
+- `[owner]` **Success.** One-request creation, working redirect, accurate count.
+- `[owner]` **Excluded.** Accounts, expiry, custom codes, QR codes, geography statistics.
 
-## B. Поверхности
+## B. Surfaces
 
-- `[owner]` **Через что пользуются.** HTTP API (создание ссылки и редирект) +
-  минимальная веб-страница с полем ввода. Telegram-бота и мобильного приложения
-  нет.
-- `[owner]` **Встраивание в существующую систему.** Нет, живёт сам по себе.
-- `[owner]` **Язык интерфейса.** Английский. <!-- совпал с языком демо-режима, отдельного демо-перевода не потребуется -->
-- `[owner]` **Веб: телефон или компьютер.** Решай сам → дефолт: сначала телефон,
-  страница из одного поля одинаково выглядит и там и там.
-- `[owner]` **Публичная и закрытая части.** Всё публичное, входа нет.
+- `[owner]` **Usage.** HTTP API for creation/redirect and one-input web page;
+  no Telegram bot or mobile app.
+- `[owner]` **Integration.** Standalone.
+- `[owner]` **Interface language.** English, matching demo mode.
+- `[owner]` **Phone or desktop.** Delegated → mobile first; one input works on both.
+- `[owner]` **Public/private.** Entirely public, no login.
 
-## C. Функционал
+## C. Features
 
-- `[owner]` **Возможности с приоритетом.** `must`: создание короткой ссылки,
-  редирект по коду, счётчик переходов. `nice`: копирование в буфер одной кнопкой,
-  список последних созданных ссылок в текущем браузере.
-- `[owner]` **Что нельзя ломать.** Не применимо — продукта ещё нет.
-- `[owner]` **Готовый контракт.** Нет, форму API определяем сами.
-- `[owner]` **Аккаунты.** Не нужны.
-- `[owner]` **Права.** Не применимо — роль одна.
-- `[owner]` **Что хранит.** Исходный адрес, короткий код, дату создания, счётчик
-  переходов. Персональных данных нет; IP при переходе не сохраняем.
-- `[research]` **Готовые решения.** Не знаю → ушло в исследование (вопрос про
-  генерацию коротких кодов закрыт автономно, см. `decisions.md` D002).
+- `[owner]` **Priorities.** `must`: creation, code redirect, visit count.
+  `nice`: clipboard button, recent links in the current browser.
+- `[owner]` **Must keep working.** Inapplicable: no existing product.
+- `[owner]` **Existing contract.** None; choose API shape.
+- `[owner]` **Accounts.** None.
+- `[owner]` **Permissions.** Inapplicable, one role.
+- `[owner]` **Storage.** Original URL, short code, creation date, visit count.
+  No personal data; never store visitor IPs.
+- `[research]` **Existing solutions.** Unknown → research. Code generation was
+  subsequently decided autonomously: `decisions.md` D002.
 
-## D. Референсы
+## D. References
 
-<!-- Секция применима (у продукта есть веб-поверхность), но владелец аналогов не смотрел: часть вопросов ушла в исследование. Это «частично», а не «пропущена». -->
+<!-- Applicable web surface; unknown references mean partial coverage, not skipped. -->
 
-- `[owner]` **«Хочу как тут».** Не знаю → в исследование.
-- `[owner]` **Аналог для повторения.** Нет.
-- `[owner]` **«Так точно не хочу».** Без рекламы и без промежуточной страницы
-  «сейчас вас перенаправит».
-- `[owner]` **Готовый бренд.** Нет, на систему.
-- `[research]` **Конкуренты.** В исследование.
+- `[owner]` **Desired examples.** Unknown → research.
+- `[owner]` **Exact reproduction.** None.
+- `[owner]` **Avoid.** Advertising and intermediate redirect-wait pages.
+- `[owner]` **Brand.** None; delegated.
+- `[research]` **Competitors.** Research.
 
-## E. Инфраструктура и доступы
+## E. Infrastructure and access
 
 ### E1. GitHub
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
-| да | личный аккаунт, репозиторий приватный | — (авторизация в CLI) | keychain CLI | `gh auth status` | ✅ |
+| yes | personal account, private repository | — (CLI authorization) | CLI keychain | `gh auth status` | ✅ |
 
-### E2. Целевая площадка
+### E2. Target platform
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
-| нет | — | — | — | — | — |
+| no | — | — | — | — | — |
 
-<!-- Целевой площадки нет → работаем на тестовой площадке из профиля, «выяснить доступы до раскатки» уходит в беклог. -->
+<!-- No target: use profile test platform; obtain target access before deployment is backlog work. -->
 
-### E3. База данных
+### E3. Database
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
-| нет, поднимаем | PostgreSQL в контейнере на тестовой площадке | `DATABASE_URL` | `.env` | `psql "$DATABASE_URL" -c 'select 1'` | ❌ (ещё не поднята) |
+| no, provision needed | PostgreSQL container on test platform | `DATABASE_URL` | `.env` | `psql "$DATABASE_URL" -c 'select 1'` | ❌ (not yet running) |
 
-### E4. Домены
+### E4. Domains
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
-| нет | тестовый поддомен на `test-host.example` | `PUBLIC_BASE_URL` | `.env` | `curl -fsS "$PUBLIC_BASE_URL/healthz"` | ❌ |
+| no | test subdomain on `test-host.example` | `PUBLIC_BASE_URL` | `.env` | `curl -fsS "$PUBLIC_BASE_URL/healthz"` | ❌ |
 
-<!-- Домен не блокер для MVP: ссылки формируются от PUBLIC_BASE_URL, значение подставляется на площадке. Смоук сознательно не `dig`: он возвращает успех и на несуществующем домене, то есть ничего не проверяет. -->
+<!-- Domain does not block MVP: construct links from platform PUBLIC_BASE_URL. Deliberately avoid dig, which succeeds for nonexistent domains. -->
 
-### E5. Сторонние API
+### E5. Third-party APIs
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
-| нет | внешние сервисы продукту не нужны | — | — | — | — |
+| no | no external services needed | — | — | — | — |
 
-### E6. Платежи
+### E6. Payments
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
-| нет | продукт бесплатный | — | — | — | — |
+| no | free product | — | — | — | — |
 
-### E7. Аналитика
+### E7. Analytics
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
-| нет | счётчик переходов считаем сами в своей базе | — | — | — | — |
+| no | count visits in own database | — | — | — | — |
 
-### E8. Существующие данные
+### E8. Existing data
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
-| нет | переносить нечего, продукт с нуля | — | — | — | — |
+| no | greenfield, nothing to migrate | — | — | — | — |
 
-### E9. Адрес запуска на тестовой площадке
+### E9. Test-platform launch address
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
-| да | эта машина, порт 3100 (3000 занят посторонним проектом) | `PORT` | `.env` | `lsof -nP -iTCP:3100 -sTCP:LISTEN` — пусто | ✅ (порт свободен) |
+| yes | this machine, port 3100 (3000 belongs to another project) | `PORT` | `.env` | `lsof -nP -iTCP:3100 -sTCP:LISTEN` — empty | ✅ (free port) |
 
-## F. Ограничения
+## F. Constraints
 
-- `[owner]` **Срок.** Нет, это учебный проект для проверки самой системы.
-- `[owner]` **Стек.** Решай сам → дефолт по исследованию; единственное
-  предпочтение — не тащить тяжёлый фреймворк ради двух эндпоинтов.
-- `[owner]` **Деньги.** Ноль: только то, что бесплатно или уже оплачено.
-- `[owner]` **Правовое и приватность.** Персональных данных нет, требований к
-  региону хранения нет.
+- `[owner]` **Deadline.** None; educational system trial.
+- `[owner]` **Stack.** Delegated to research; avoid a heavy framework for two endpoints.
+- `[owner]` **Money.** Zero: free or already paid resources only.
+- `[owner]` **Legal/privacy.** No personal data or storage-region requirements.
 
-## Покрытие
+## Coverage
 
-| Секция | Покрытие | Что ушло в исследование | Что ушло в дефолт |
+| Section | Coverage | Sent to research | Delegated default |
 |---|---|---|---|
-| 0. Стартовая точка | полно | — | — |
-| A. Продукт | полно | — | — |
-| B. Поверхности | полно | — | приоритет «сначала телефон» |
-| C. Функционал | полно | готовые решения для генерации коротких кодов | — |
-| D. Референсы | частично | аналоги и их паттерны | визуальное направление |
-| E. Инфраструктура и доступы | частично | — | тестовая площадка из профиля вместо целевой; порт 3100 вместо занятого 3000 |
-| F. Ограничения | полно | выбор стека | выбор стека |
+| 0. Starting point | complete | — | — |
+| A. Product | complete | — | — |
+| B. Surfaces | complete | — | mobile first |
+| C. Features | complete | short-code generation solutions | — |
+| D. References | partial | comparable products/patterns | visual direction |
+| E. Infrastructure and access | partial | — | profile test target; port 3100 instead of occupied 3000 |
+| F. Constraints | complete | stack | stack |
 
-**Осталось выяснить:**
+**Unresolved:**
 
-- Целевая площадка для раскатки (E2) — задача в беклог, до неё работа идёт на
-  тестовой площадке из профиля.
-- Базу данных нужно поднять на площадке (E3), смоук подключения красный.
-- Значение `PUBLIC_BASE_URL` появится только после подъёма площадки (E4).
+- Deployment target E2: backlog task; meanwhile use profile test platform.
+- Provision database E3; connection smoke fails.
+- `PUBLIC_BASE_URL` E4 is available only after the platform starts.

@@ -1,279 +1,272 @@
-<!-- intake.md — анкета: единственный документ, который заполняется вместе с владельцем. Из неё вырастают спека, техплан и блоки, поэтому её полнота определяет качество всего дальнейшего. Заполняется в фазе 1, результат — docs/furca/intake.md в репозитории проекта. -->
+<!-- intake.md — the only document completed with the owner. It drives the spec, technical plan, and blocks; completeness determines downstream quality. Fill in phase 1; save as docs/furca/intake.md in the project repository. -->
 
-# Анкета проекта
+# Project intake
 
-<!-- Имя проекта, дата начала. -->
+<!-- Project name and start date. -->
 
-## Как заполнять
+## How to fill this in
 
-- **Сначала секция 0.** Пока не ясно, что у проекта уже есть, остальные вопросы
-  задаются наугад: продукту с живыми пользователями нельзя задавать те же
-  вопросы, что проекту с нуля. Ответы секции 0 включают и выключают вопросы
-  дальше — это правила ветвления, а не справка.
-- **Если есть готовый текст — сначала прочитать его, потом спрашивать.** ТЗ,
-  спека, переписка, расшифровка голосового: всё, что в нём уже сказано,
-  переносится в анкету с пометкой «из документа» и **повторно не спрашивается**.
-  Владельцу задаются только пробелы. Переспрашивать то, что человек уже написал,
-  — самый быстрый способ получить «да я же всё прислал».
-- **«Не знаю» и «решай сам» — полноценные ответы, а не пропуск.** «Не знаю»
-  уходит в автоматическое исследование; «решай сам» — в разумный дефолт, и
-  дефолт записывается в `decisions.md` как принятый без владельца. Молча пустым
-  не остаётся ничего.
-- **Метка у каждого вопроса.** `[owner]` — ответ может дать только владелец
-  (цели, приоритеты, деньги, доступы). `[research]` — если владелец не знает,
-  вопрос уходит в исследование, а не блокирует анкету.
-- **Секция, не подходящая проекту, помечается «пропущена: <причина>»** и не
-  удаляется: видно, что вопрос рассматривали, а не забыли. Полнота покрытия
-  важнее длины. Пропуск — только про **неприменимость** (у продукта нет такой
-  поверхности, он не берёт денег): «владелец не знает ответов» пропуском не
-  является, «не знаю» — это ответ, и секция остаётся заполненной частично.
-- **Уточнять — не больше пяти вопросов на секцию,** и только те, ответ на
-  которые меняет архитектуру, набор задач, тесты или запуск. Если ответ ничего
-  не меняет — вопрос не задаётся.
-- **К каждому вопросу, где это возможно, предлагается рекомендация,** чтобы
-  «решай сам» был исполним сразу, а не откладывался.
-- **Ответы записываются в файл по завершении каждой секции,** а не в конце
-  разговора: анкета — такой же файл состояния, как остальные, и прерванная
-  сессия продолжает с последней записанной секции.
-- **Значения секретов сюда не пишутся.** В анкете — только имя переменной и где
-  лежит значение; сами значения — сразу в `.env` проекта, который не попадает в
-  git.
+- **Section 0 first.** Establish existing assets before asking further questions.
+  A live product needs different questions from a new idea. Section 0 enables
+  and disables later questions; its branching rules are operative.
+- **Read supplied material before asking.** Requirements, spec, correspondence,
+  voice transcript: transfer settled facts, marked as from a document, and
+  **do not ask them again**. Ask only for gaps.
+- **Unknown and delegated are valid answers, not omissions.** Unknowns go to
+  autonomous research; delegated choices use a reasonable default recorded in
+  `decisions.md` as autonomous. Nothing is silently left blank.
+- **Tag every question.** `[owner]`: only the owner can answer goals,
+  priorities, money, access. `[research]`: an unknown goes to research rather
+  than blocking intake.
+- **Mark an inapplicable section skipped with <причина>; never delete it.**
+  This shows consideration rather than omission. Completeness matters more
+  than brevity. Skips mean **inapplicable** (no such surface, no payments), not
+  unknown answers; an unknown keeps the section partially filled.
+- **At most five follow-up questions per section**, only when answers change
+  architecture, tasks, tests, or launch. Do not ask questions that change nothing.
+- **Offer recommendations where possible**, making delegation immediately actionable.
+- **Save answers after each section**, not at conversation end. Intake is state;
+  interrupted sessions resume from the last saved section.
+- **No secret values here.** Record only variable names and value locations.
+  Put values directly into the project's git-excluded `.env`.
 
-## 0. Стартовая точка
+## 0. Starting point
 
-<!-- Применимость: всегда, заполняется первой. Отмечается всё, что уже существует к моменту разговора, — от «есть только идея» до «есть работающий продукт с пользователями». -->
+<!-- Always applicable; fill first. Record everything already present, from an idea to a running product with users. -->
 
-- `[owner]` **Что уже есть?** Отметить всё подходящее и указать, где это лежит.
+- `[owner]` **What already exists?** Select all applicable rows and locate each asset.
 
-| Что | Есть? | Где / что именно |
+| Asset | Exists? | Location / details |
 |---|---|---|
-| Только идея, больше ничего | | |
-| Написанный текст: ТЗ, спека, PRD, переписка, расшифровка голосового | | |
-| Работающий продукт или его часть | | |
-| Код без работающего продукта: наработки, прототип, скрипты | | |
-| Данные: дамп базы, таблицы, файлы, выгрузки | | |
-| Дизайн: макеты, бренд-гайд, палитра, шрифты | | |
-| Живые пользователи | | |
-| Аналог, который нужно повторить | | |
-| Готовый контракт: чужой API, схема обмена, формат файлов | | |
-| Срок или событие, к которому нужно успеть | | |
+| Only an idea, nothing else | | |
+| Written material: requirements, spec, PRD, correspondence, voice transcript | | |
+| A working product or part of one | | |
+| Code without a working product: prototypes, scripts, earlier work | | |
+| Data: database dump, spreadsheets, files, exports | | |
+| Design: mockups, brand guide, palette, fonts | | |
+| Live users | | |
+| A reference product to reproduce | | |
+| An existing contract: external API, exchange schema, file format | | |
+| A deadline or event to meet | | |
 
-- `[owner]` **Если продукт или код уже есть — что с ним делать:** продолжаем в
-  этом же коде, переписываем с нуля, или добавляем отдельную часть рядом?
-  <!-- зачем: без ответа агенты будут одновременно читать старое и писать новое, а это худший из вариантов. Рекомендация: продолжать в существующем коде, если он запускается и в нём есть тесты; переписывать — только если он не запускается -->
-- `[owner]` **Чей это продукт:** твой личный, внутренний инструмент для команды
-  или продукт для клиента? <!-- зачем: определяет, кто отвечает на вопросы по ходу стройки и кому сдаём результат -->
-- `[owner]` **Кто ещё будет трогать код?** <!-- зачем: если не только ты, работа идёт через ветки и разборы изменений, а не прямыми коммитами в основную ветку -->
-- `[research]` **Работает ли кто-то в этой папке прямо сейчас?** Не про людей вообще, а про эту минуту: вторая сессия, открытый редактор, чужие незакоммиченные правки. Проверяется самому — `git status` (чужое в дереве), `git worktree list`, свежесть последних коммитов. <!-- зачем: две работы в одном каталоге топчут друг друга через общий индекс git. На живом прогоне незакоммиченные файлы соседней сессии уехали в чужой коммит, а запись в общем журнале была затёрта; разбор занял несколько шагов и потребовал владельца. Нашлась чужая работа — стройка идёт в своей копии репозитория (`git worktree`), а не в общей папке -->
+- `[owner]` **If product or code exists, what should happen to it?** Continue
+  the same code, rewrite from scratch, or add a separate part alongside it?
+  <!-- Why: without a decision, agents mix reading old code and writing new code. Recommend continuing if it runs and has tests; rewrite only if it does not run. -->
+- `[owner]` **Whose product is this?** Personal, an internal team tool, or a
+  customer product? <!-- Determines who answers build questions and accepts delivery. -->
+- `[owner]` **Who else will edit the code?** <!-- Multiple contributors require branches and change reviews rather than direct main commits. -->
+- `[research]` **Is anyone working in this directory right now?** Another
+  session, an open editor, or another person's uncommitted changes — current
+  activity, not contributors in general. Inspect `git status`,
+  `git worktree list`, and recent commits yourself.
+  <!-- Shared indexes let one session commit another's files or overwrite shared logs, as observed in a live run requiring owner intervention. If other work exists, build in your own git worktree, not the shared folder. -->
 
-### Что меняется дальше в зависимости от ответов
+### How answers change the remaining questions
 
-<!-- Это правила ветвления анкеты, а не пояснение. Каждая строка — обязательство: если слева «да», справа выполняется. -->
+<!-- These are mandatory branching rules. A true left-hand condition activates the right-hand action. -->
 
-| Если есть | То |
+| Existing asset | Consequence |
 |---|---|
-| **текст ТЗ** | система читает его сама и не переспрашивает то, что там есть; закрытые им пункты помечаются «из документа», спрашиваются только пробелы |
-| **работающий продукт** | в секции C появляется обязательный вопрос «что нельзя ломать»; спека обязана отделять существующее поведение от нового; изменения схемы данных — только с планом откáта |
-| **живые пользователи** | демонстрационный режим строится на изолированных данных, никогда на настоящих; ни один сценарий проверки не выполняется на живой базе |
-| **код без продукта** | ответ «продолжаем / переписываем» становится решением, записанным в `decisions.md`, — иначе он будет пересматриваться в каждом блоке |
-| **данные** | заполняется E8: где источник, объём, формат, можно ли трогать оригинал |
-| **дизайн** | секция D не спрашивает про визуальное направление — следуем макетам; вопросы про палитру и шрифты снимаются |
-| **аналог для повторения** | в секции D уточняется: повторить поведение как есть или взять только идею |
-| **готовый контракт** | контракт — это вход, а не предмет обсуждения: в секции C он фиксируется как ограничение, менять его нельзя |
-| **срок** | в секции F подрезается глубина первой версии под срок, а не срок под желания |
-| **только идея** | анкета проходится целиком, ничего не снимается |
+| **written requirements** | read them yourself; mark resolved questions as from a document and ask only for gaps |
+| **working product** | mandatory C question on what must keep working; spec separates existing/new behavior; schema changes require a rollback plan |
+| **live users** | isolated demo data, never real data; no verification scenario runs on the live database |
+| **code without a product** | record continue/rewrite in `decisions.md` so every block does not reopen it |
+| **data** | fill E8: source, volume, format, permission to modify the original |
+| **design** | D does not reopen visual direction, palette, or fonts; follow supplied mockups |
+| **reference to reproduce** | clarify in D whether to reproduce behavior exactly or only take inspiration |
+| **existing contract** | record it as a C constraint; it is an input, not negotiable or changeable |
+| **deadline** | reduce first-version depth in F to meet it, not the deadline to fit ambitions |
+| **only an idea** | complete the entire intake; omit nothing |
 
-## A. Продукт
+## A. Product
 
-<!-- Применимость: всегда. Без этой секции нет ни спеки, ни критерия «достроили». -->
+<!-- Always applicable; without this section there is no spec or completion criterion. -->
 
-- `[owner]` **Проблема.** Что болит, у кого, и как эти люди обходятся без
-  продукта сейчас? <!-- зачем: без цены текущего положения нечем отличить нужную фичу от красивой -->
-- `[owner]` **Аудитория.** Кто будет этим пользоваться — одна роль или несколько
-  разных? <!-- зачем: роли определяют, нужны ли аккаунты и права; это архитектурная развилка, а не описание -->
-- `[owner]` **Главные сценарии.** Что человек делает в продукте от начала до
-  конца — один-три сценария прозой. <!-- зачем: из них получается сквозной смоук, которым проверяется готовность MVP -->
-- `[owner]` **Критерий успеха MVP.** По чему будет видно, что первая версия
-  годится? <!-- зачем: это будущий DoD MVP; без него стройка не знает, где финиш -->
-- `[owner]` **Что точно НЕ делаем в первой версии.** <!-- зачем: явные границы не дают агентам расширять скоуп по своей инициативе -->
+- `[owner]` **Problem.** What hurts, for whom, and how do they manage today?
+  <!-- The cost of the current situation distinguishes necessary features from attractive ones. -->
+- `[owner]` **Audience.** One user role or several?
+  <!-- Roles determine accounts/rights: an architectural choice, not merely a description. -->
+- `[owner]` **Main scenarios.** Describe one to three complete user journeys.
+  <!-- These become the end-to-end MVP smoke checks. -->
+- `[owner]` **MVP success criterion.** What demonstrates that version one is useful?
+  <!-- Future MVP DoD; without it, the build has no finish line. -->
+- `[owner]` **What is explicitly excluded from version one?**
+  <!-- Explicit boundaries prevent agents expanding scope. -->
 
-## B. Поверхности
+## B. Surfaces
 
-<!-- Применимость: всегда. Нужна хотя бы одна поверхность, но она может быть и без интерфейса. -->
+<!-- Always applicable. At least one surface, possibly without a user interface. -->
 
-- `[owner]` **Через что пользуются продуктом?** Веб-страница, Telegram-бот,
-  HTTP API, команда в терминале, мобильное приложение — или у продукта вообще
-  нет интерфейса: библиотека, служба по расписанию, интеграция между двумя
-  системами. <!-- зачем: набор поверхностей задаёт блоки стройки напрямую. Продукт без интерфейса — нормальный случай, а не ошибка заполнения -->
-- `[owner]` **Встраивается ли продукт в существующую систему** — или живёт сам
-  по себе? <!-- зачем: встраивание означает чужие контракты и чужой стек, которые нельзя выбирать заново -->
-- `[owner]` **Язык интерфейса продукта.** <!-- зачем: влияет на тексты и вёрстку. Отдельное правило: демонстрационный режим всегда на английском, независимо от языка продукта -->
-- `[owner]` **Если есть веб-поверхность:** что важнее — телефон или компьютер?
-  <!-- зачем: определяет, с какого разрешения начинается вёрстка, а не остаётся «адаптируем потом» -->
-- `[owner]` **Есть ли у продукта публичная и закрытая части** — или всё
-  доступно всем? <!-- зачем: наличие закрытой части тянет за собой вход, сессии и проверку прав -->
+- `[owner]` **How is the product used?** Web page, Telegram bot, HTTP API,
+  terminal command, mobile app — or no UI: library, scheduled service,
+  system-to-system integration? <!-- Surfaces directly define blocks; no UI is valid. -->
+- `[owner]` **Does it integrate into an existing system or stand alone?**
+  <!-- Integration brings existing contracts and stack choices that cannot be reselected. -->
+- `[owner]` **Product interface language.**
+  <!-- Affects copy/layout. Demo mode remains English regardless of product language. -->
+- `[owner]` **For a web surface, phone or desktop first?**
+  <!-- Determines initial layout resolution rather than deferring responsiveness. -->
+- `[owner]` **Public and private areas, or everything available to everyone?**
+  <!-- Private areas require login, sessions, authorization. -->
 
-## C. Функционал
+## C. Features
 
-<!-- Применимость: всегда. -->
+<!-- Always applicable. -->
 
-- `[owner]` **Список возможностей с приоритетом:** `must` — без этого MVP не
-  MVP; `nice` — хорошо бы, но переносимо. <!-- зачем: must-список = обязательные задачи, nice уходит в беклог, а не в стройку -->
-- `[owner]` **Что нельзя ломать?** <!-- обязателен, если по секции 0 продукт уже работает: перечислить сценарии, которые обязаны продолжать работать как раньше. Зачем: это будущие регрессионные тесты, а не пожелание -->
-- `[owner]` **Готовый контракт, который нельзя менять,** если он есть по секции 0:
-  чужой API, формат обмена, схема данных. <!-- зачем: контракт превращается в проверяемое ограничение блока, а не в предмет обсуждения на брейншторме -->
-- `[owner]` **Аккаунты.** Нужны ли регистрация и вход, или продукт работает
-  анонимно? <!-- зачем: самая дорогая развилка первой версии — тянет хранение, безопасность и восстановление доступа -->
-- `[owner]` **Права.** Если роли разные — кто что может и чего не может?
-  <!-- зачем: без этого проверка прав размазывается по коду вместо одного места -->
-- `[owner]` **Что продукт хранит** и есть ли среди этого персональные данные?
-  <!-- зачем: определяет модель данных и требования к защите; персональные данные меняют требования к логам и бэкапам -->
-- `[research]` **Есть ли готовые решения**, закрывающие большую часть этого?
-  <!-- зачем: не писать своё там, где есть проверенное — это отдельная фаза исследования, но владелец мог уже что-то присмотреть -->
+- `[owner]` **Prioritized capabilities:** `must` defines the MVP;
+  `nice` is deferrable. <!-- Must means required tasks; nice goes to backlog, not this build. -->
+- `[owner]` **What must keep working?**
+  <!-- Mandatory for a working product per section 0: list scenarios whose existing behavior must remain. These become regression checks, not optional wishes. -->
+- `[owner]` **Existing contract that must not change**, if identified in 0:
+  external API, exchange format, data schema.
+  <!-- Becomes a verifiable block constraint, not a brainstorm topic. -->
+- `[owner]` **Accounts.** Registration/login or anonymous use?
+  <!-- Expensive version-one choice: storage, security, recovery. -->
+- `[owner]` **Permissions.** What can and cannot each role do?
+  <!-- Prevent authorization logic scattering throughout the code. -->
+- `[owner]` **What does the product store, including personal data?**
+  <!-- Determines data model, safeguards, logging, and backup requirements. -->
+- `[research]` **Do existing solutions cover most of this?**
+  <!-- Reuse proven work; research investigates this, but the owner may know candidates. -->
 
-## D. Референсы
+## D. References
 
-<!-- Применимость: пропускается целиком, если по секции 0 есть готовый дизайн — тогда следуем макетам. Если аналогов владелец не знает, вопросы уходят в исследование, но секция остаётся. -->
+<!-- Skip entirely when section 0 supplies design; follow mockups. Unknown comparable products go to research, not a skipped section. -->
 
-- `[owner]` **«Хочу как тут»** — ссылки или примеры, и что именно в них
-  нравится. <!-- зачем: «нравится» без «что именно» не переводится в решения по интерфейсу -->
-- `[owner]` **Если есть аналог для повторения:** повторить поведение как есть
-  или взять только идею? <!-- зачем: «как есть» — это проверяемое требование, «по мотивам» — свобода решений; смешивать нельзя -->
-- `[owner]` **«Так точно не хочу»** — антипримеры. <!-- зачем: запреты экономят больше кругов правок, чем пожелания -->
-- `[owner]` **Есть ли готовый бренд:** логотип, палитра, шрифты — или это тоже
-  на систему? <!-- зачем: либо соблюдаем существующее, либо выбираем визуальное направление сами -->
-- `[research]` **Конкуренты и их устройство.** <!-- зачем: уходит в исследование; здесь только то, что владелец знает сам -->
+- `[owner]` **Examples you want to resemble:** links and exactly what you like.
+  <!-- Likes without specifics cannot become UI decisions. -->
+- `[owner]` **For a reference to reproduce, exact behavior or inspiration only?**
+  <!-- Exact reproduction is verifiable; inspiration allows choice. Do not conflate them. -->
+- `[owner]` **Examples to avoid.** <!-- Prohibitions save more revisions than wishes. -->
+- `[owner]` **Existing brand — logo, palette, fonts — or should the system choose?**
+  <!-- Follow existing branding or select a direction. -->
+- `[research]` **Competitors and how they work.**
+  <!-- Research handles unknowns; record only what the owner already knows here. -->
 
-## E. Инфраструктура и доступы
+## E. Infrastructure and access
 
-<!-- Применимость: всегда; каждая подсекция — по нужности. Правило: доступ не считается существующим, пока смоук-команда не выполнена и не дала успех. Незаполненный или ❌ доступ = задача в беклог «выяснить доступы до раскатки» + работа идёт на тестовой площадке из профиля. -->
+<!-- Always applicable; individual resources only as needed. Access exists only after its smoke command succeeds. Missing/failed access becomes an obtain-access-before-deployment task; work continues on the profile's test platform. -->
 
-Поля в каждой подсекции: **есть?** (да / нет / не знаю) · **что именно**
-(имя репозитория, хоста, базы) · **имя переменной** (не значение!) · **где
-значение** (`.env`, менеджер секретов, «нет») · **смоук-команда** (чем
-проверяется доступность) · **результат** (✅ / ❌ / не проверялось).
+Fields: **available?** (yes / no / unknown) · **resource** (repository, host,
+database) · **variable name** (never value) · **value location** (`.env`,
+secret manager, absent) · **smoke command** · **result**
+(✅ / ❌ / not checked).
 
-**Смоук-команда обязана падать, когда ресурса нет.** Это не формальность:
-команда, которая при отсутствии ресурса всё равно возвращает успех, превращает
-проверку в самообман. Классический пример — `dig +short домен`: на несуществующем
-домене он молча отдаёт пустой вывод и код успеха, то есть «проверка» проходит
-всегда. Проверять надо то, что реально нужно продукту: не «отвечает ли DNS», а
-«отвечает ли адрес» (`curl -fsS <адрес>/healthz`); не «есть ли клиент базы», а
-«отвечает ли база» (`psql "$DATABASE_URL" -c 'select 1'`). Если у команды пустой
-вывод считается нормой — дополни её проверкой этого вывода, а не полагайся на код
-возврата.
+**The smoke command must fail when the resource is absent.** Otherwise it proves
+nothing. `dig +short домен` succeeds with empty output for nonexistent domains.
+Check what the product needs: an actual address response
+(`curl -fsS <адрес>/healthz`), not merely DNS; a real database query
+(`psql "$DATABASE_URL" -c 'select 1'`), not an installed client. If empty output
+can be normal, explicitly test that output rather than trust exit status alone.
 
-Если ресурс продукту **не нужен** — «есть?» = `нет`, в «что именно» одной фразой
-почему не нужен, в остальных полях `—`. Если ресурс **нужен, но доступа нет** —
-«есть?» = `нет` или `не знаю`, поля заполняются тем, что уже известно (имя
-переменной, планируемая смоук-команда), результат `❌`, и в блоке «Осталось
-выяснить» в конце анкеты появляется строка про этот ресурс. Разница между «не
-нужен» и «нужен, но нет» — единственное, что здесь важно не перепутать: первое
-закрывает вопрос, второе создаёт задачу.
+If **unneeded**, available? = no, explain why in resource, use — elsewhere.
+If **needed but unavailable**, available? = no/unknown; fill known variable names
+and planned smoke commands, result ❌, and add an Unresolved item at the end.
+Unneeded closes a question; needed but missing creates a task. Keep them distinct.
 
 ### E1. GitHub
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
 |  |  |  |  |  |  |
 
-<!-- `[owner]` Куда складывать код: личный аккаунт или организация? Есть ли уже репозиторий, в который надо коммитить? Смоук: проверка авторизации в gh CLI. -->
+<!-- `[owner]` Personal account or organization? Existing repository to commit to? Smoke: gh CLI authorization. -->
 
-### E2. Целевая площадка
+### E2. Target platform
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
 |  |  |  |  |  |  |
 
-<!-- `[owner]` Где продукт должен жить в итоге: свой сервер, облачный хостинг, ничего пока нет? Если продукт уже где-то работает — там же и остаётся. Смоук: вход на хост / вызов CLI хостинга. Если пусто — работаем на тестовой площадке из профиля, раскатка на целевую становится отдельной задачей.
+<!-- `[owner]` Where should the finished product live: own server, cloud host, nothing yet? Keep an existing product where it runs. Smoke: host login / hosting CLI. Empty means work on the profile test platform; target deployment becomes a separate task.
 
-`[research]` **Что уже живёт на этой площадке?** Выяснить смоуком, а не спрашивать: какие сервисы подняты, какие порты заняты, есть ли общая база и чьи в ней таблицы, публикуется ли уже что-то наружу с этого адреса. Площадка почти никогда не пустая, и чужое на ней — не фон, а ограничение: занятый порт, общий корень публичного адреса, база с чужими таблицами. На живом прогоне анкета выяснила «где продукт должен жить» и остановилась; чужой self-hosted стек на четырёх портах и чужие 18 таблиц в его базе всплыли позже, когда решения уже были приняты. Записать в таблицу отдельной строкой: что занято, кем, и что из этого нельзя трогать. -->
+`[research]` **What already runs there?** Inspect rather than ask: services, occupied ports, shared databases/table owners, existing external publication. A target is rarely empty; other services are constraints, not background. One live intake missed another self-hosted stack on four ports and 18 database tables until after decisions. Add a separate table row identifying occupancy, ownership, and what must not be touched. -->
 
-### E3. База данных
+### E3. Database
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
 |  |  |  |  |  |  |
 
-<!-- `[owner]` Есть ли уже база или её нужно поднимать? Если есть — это боевая база с живыми данными или тестовая? Смоук: подключение и простейший запрос. ВАЖНО: наличие клиента (`psql`, `docker`, драйвер в зависимостях) ответом НЕ является — нужен отклик самого сервиса. `docker --version` печатает версию клиента и работает даже когда демон не запущен; `psql --version` — тем более. Отвечает база или нет, показывает только запрос к ней. -->
+<!-- `[owner]` Existing database or provision needed? Production/live data or test? Smoke: connection and a minimal query. Installed psql/docker/drivers do NOT prove service availability. docker --version works without a daemon; psql --version proves even less. Only a database response counts. -->
 
-### E4. Домены
+### E4. Domains
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
 |  |  |  |  |  |  |
 
-<!-- `[owner]` Есть ли домен, куда указывать? Смоук: проверка DNS. Нет домена — не блокер для MVP. -->
+<!-- `[owner]` Existing domain and destination? Smoke: DNS check. No domain does not block MVP. -->
 
-### E5. Сторонние API
+### E5. Third-party APIs
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
 |  |  |  |  |  |  |
 
-<!-- `[owner]` Какие внешние сервисы нужны продукту и есть ли к ним ключи? Смоук: один настоящий вызов на минимальной операции. Строка на каждый сервис. -->
+<!-- `[owner]` Which external services and available keys? Smoke: one actual minimal operation; one row per service. -->
 
-### E6. Платежи
+### E6. Payments
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
 |  |  |  |  |  |  |
 
-<!-- `[owner]` Продукт берёт деньги? Если да — какой провайдер и есть ли тестовый режим. Смоук: только в тестовом режиме, никогда на живых платежах. -->
+<!-- `[owner]` Does the product charge money? Provider and test mode? Smoke only in test mode, never real payments. -->
 
-### E7. Аналитика
+### E7. Analytics
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
 |  |  |  |  |  |  |
 
-<!-- `[owner]` Нужно ли считать посещения и события, и есть ли уже счётчик? Смоук: доставка тестового события. -->
+<!-- `[owner]` Track visits/events? Existing tracker? Smoke: delivery of a test event. -->
 
-### E8. Существующие данные
+### E8. Existing data
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
 |  |  |  |  |  |  |
 
-<!-- Заполняется, если по секции 0 есть данные. `[owner]` Где лежит источник, сколько там записей, в каком формате, и можно ли трогать оригинал или работаем только с копией? Смоук: чтение источника и подсчёт записей — до любой попытки переноса. Правило: оригинал по умолчанию только читаем; перенос идёт в новое место, чтобы откат был возможен.
+<!-- Fill when section 0 identifies data. `[owner]` Source location, record count, format, and may the original be modified or only a copy? Smoke: read/count before any migration. Original is read-only by default; transfer to a new destination for reversibility.
 
-`[owner]` **Лежит ли источник внутри репозитория продукта?** Спросить прямо и проверить самому (`git ls-files` по пути источника): файл в рабочей папке и файл под контролем версий — разные вещи, а выглядят одинаково. Если да — решить **до первого коммита**, что с ним: вынести за пределы репозитория, добавить в `.gitignore`, или оставить осознанно. Задним числом это лечится вычищением истории, то есть дорого и с потерями. Особенно важно, когда в источнике персональные данные: на живом прогоне таблица была помечена как содержащая их, но вопрос «а где она лежит» всплыл отдельным разговором уже после решений. Сплошной `git add` заберёт такой файл без единого вопроса. -->
+`[owner]` **Is the source inside the product repository?** Ask directly and inspect git ls-files for its path. A working-directory file is not necessarily tracked, despite looking identical. Decide before the first commit: move outside, gitignore, or retain deliberately. Later history cleanup is expensive and lossy, especially for personal data. A real project identified personal data but discussed its location only after decisions; blanket git add captures it silently. -->
 
-### E9. Адрес запуска на тестовой площадке
+### E9. Test-platform launch address
 
-| есть? | что именно | имя переменной | где значение | смоук-команда | результат |
+| available? | resource | variable name | value location | smoke command | result |
 |---|---|---|---|---|---|
 |  |  |  |  |  |  |
 
-<!-- `[owner]` По какому адресу и порту продукт будет подниматься на проверочной площадке? Вопрос кажется мелким, но без него каждый агент выбирает порт наугад, а занятый чужим процессом порт выглядит как сломанный продукт. Смоук: порт свободен (`lsof -nP -iTCP:<порт> -sTCP:LISTEN` не возвращает строк) — и его надо выполнить, потому что на машине разработчика популярные порты обычно уже заняты другими проектами. Для продукта без сетевой поверхности — «не нужен». -->
+<!-- `[owner]` Which address/port for the test platform? Without assignment agents choose randomly; an occupied port resembles a broken product. Actually run lsof -nP -iTCP:<порт> -sTCP:LISTEN and require no rows: common development ports are usually occupied. No network surface means unneeded. -->
 
-## F. Ограничения
+## F. Constraints
 
-<!-- Применимость: всегда, но допустимо «ограничений нет». -->
+<!-- Always applicable; no constraints is valid. -->
 
-- `[owner]` **Срок.** Есть ли дата или событие, к которому продукт нужен?
-  <!-- зачем: срок меняет глубину первой версии, а не скорость работы -->
-- `[owner]` **Стек.** Есть ли предпочтения или прямые запреты по технологиям?
-  <!-- зачем: запрет, узнанный после стройки, стоит переписывания блока. Если продукт уже существует — его стек и есть ответ -->
-- `[owner]` **Деньги.** Сколько допустимо тратить на внешние сервисы в месяц?
-  <!-- зачем: определяет выбор между платным сервисом и своей реализацией -->
-- `[owner]` **Правовое и приватность.** Есть ли требования к тому, где и как
-  хранятся данные? <!-- зачем: смена региона хранения после стройки — это переезд, а не настройка -->
+- `[owner]` **Deadline.** Required date or event?
+  <!-- Changes first-version scope, not work speed. -->
+- `[owner]` **Stack.** Technology preferences or prohibitions?
+  <!-- Late prohibitions require rewrites; existing products already determine the stack. -->
+- `[owner]` **Money.** Monthly allowance for external services?
+  <!-- Determines paid service versus own implementation. -->
+- `[owner]` **Legal and privacy.** Where/how must data be stored?
+  <!-- Changing storage region after building is migration, not configuration. -->
 
-## Покрытие
+## Coverage
 
-<!-- Заполняется в конце: карта полноты, чтобы полнота была видна, а не подразумевалась. Секция со «пусто» при статусе «нужна» — повод вернуться, а не идти дальше. -->
+<!-- Fill last to expose completeness. Empty content in a needed section requires returning, not proceeding. -->
 
-| Секция | Покрытие | Что ушло в исследование | Что ушло в дефолт |
+| Section | Coverage | Sent to research | Delegated default |
 |---|---|---|---|
-| 0. Стартовая точка | <!-- полно / частично / пусто / пропущена --> |  |  |
-| A. Продукт |  |  |  |
-| B. Поверхности |  |  |  |
-| C. Функционал |  |  |  |
-| D. Референсы |  |  |  |
-| E. Инфраструктура и доступы |  |  |  |
-| F. Ограничения |  |  |  |
+| 0. Starting point | <!-- complete / partial / empty / skipped --> |  |  |
+| A. Product |  |  |  |
+| B. Surfaces |  |  |  |
+| C. Features |  |  |  |
+| D. References |  |  |  |
+| E. Infrastructure and access |  |  |  |
+| F. Constraints |  |  |  |
 
-<!-- Ниже — то, что осталось неопределённым после анкеты и должно попасть в вопросы владельцу или в беклог, а не растворяться. -->
+<!-- Remaining uncertainties must become owner questions or backlog work, never disappear. -->
 
-**Осталось выяснить:**
+**Unresolved:**

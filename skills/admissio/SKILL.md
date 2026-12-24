@@ -1,257 +1,239 @@
 ---
 name: admissio
-description: Использовать, когда для проекта надо решить, какими проверками держится качество кода — на этапе техплана после выбора стека, при приёмке блока («что именно прогонять»), при добавлении проверки в уже идущий проект или когда обсуждается «код разъезжается, дубли, мёртвые файлы, никто не заметил регрессию». Даёт обязательный набор гейтов и каталог ситуативных с условиями включения по стеку (TypeScript, Python, Deno). Триггеры (RU) "какие проверки поставить", "настрой линт и CI проекту", "гейты качества", "чем проверяем код". Триггеры (EN) "quality gates", "which checks to set up", "lint and CI for the project".
+description: Use when choosing a project's code quality checks — during technical planning after stack selection, at block acceptance to decide what to run, when adding a check to an ongoing project, or when discussing code drift, duplication, dead files, or unnoticed regressions. Provides mandatory check roles and a catalog of conditional checks for TypeScript, Python, and Deno. Invocation aliases (RU) "какие проверки поставить", "настрой линт и CI проекту", "гейты качества", "чем проверяем код". Invocation aliases (EN) "quality gates", "which checks to set up", "lint and CI for the project".
 ---
 
 # admissio
 
-Правило, у которого нет исполнителя, не работает. Проза в документе проекта
-исполняется настолько, насколько её прочли в этот ход; проверка в сборке
-исполняется всегда. Этот скилл — про то, какие проверки поставить проекту и,
-что важнее, какие не ставить.
+A rule without an executor does not work. Project prose is enforced only insofar
+as it was read this turn; a build check runs every time. This skill explains
+which checks to install and, more importantly, which to leave out.
 
-**Ставить гейты до первой строки кода.** Тогда нарушений ноль и включение
-стоит одну строку в конфиге. На готовой базе то же включение стоит разбор
-сотен нарушений — и обычно заканчивается отключением правила.
+**Install gates before writing the first line of code.** There are then no
+violations, and enabling a rule costs one configuration line. On an existing
+codebase, it means sorting through hundreds of violations and usually ends
+with disabling the rule.
 
-## Когда вызывать
+## When to use
 
-- этап техплана: стек выбран, надо заполнить, чем этот проект проверяется;
-- приёмка блока: диспетчеру нужно знать, что прогонять кроме тестов и смоука;
-- в идущем проекте появилась боль — дубли, мёртвые файлы, незамеченная регрессия;
-- НЕ вызывать: мелкая правка, разовый скрипт, проект без кода (только доки).
+- Technical planning: the stack is selected; specify how this project is checked.
+- Block acceptance: the dispatcher needs checks beyond tests and smoke checks.
+- An ongoing project has duplication, dead files, or unnoticed regressions.
+- Do NOT use for a tiny edit, a one-off script, or a docs-only project.
 
-## Готовность свежей копии — обязательная часть setup
+## Fresh-worktree readiness is a mandatory part of setup
 
-В техплане объяви минимальный locked bootstrap по существующему lockfile и
-ограниченную проверку, которая действительно использует установленное окружение.
-Вместе с точкой входа проверок создай tracked `.furca/worktree-setup.json`:
-`lockfiles` — непустой массив относительных tracked файлов внутри копии;
-`bootstrap` и `check` — непустые argv массивы; `timeoutSeconds` — целое 1–480
-на каждую команду. Команды берутся из setup проекта, без выбора менеджера наугад,
-изменения lockfile и без автоматического полного набора.
+Declare the minimum locked bootstrap using the existing lockfile and a bounded
+check that actually exercises the installed environment in the technical plan.
+Alongside the check entry point, create tracked `.furca/worktree-setup.json`:
+`lockfiles` is a nonempty array of relative tracked files inside the checkout;
+`bootstrap` and `check` are nonempty argv arrays; `timeoutSeconds` is an integer
+from 1–480 per command. Use the project's setup commands; do not guess a package
+manager, change the lockfile, or run the full suite automatically.
 
-Перед передачей каждой изменяемой копии вызови
+Before handing over each writable checkout, run
 `python3 <forge_home>/skills/fabrica/worktree-readiness.py <копия>`.
-Exit 0 и свежий `ready: true` receipt обязательны: locked bootstrap прошёл,
-объявленная bounded проверка реально стартовала и завершилась успешно.
-Missing deps и setup failure означают non-ready, сдавать код как проверенный нельзя.
-При наличии `.githooks/pre-push` helper независимо от install/ignoreScripts/prepare
-включает и проверяет local `core.hooksPath=.githooks`; hook должен быть исполняемым.
-Не выдавай README или lifecycle `prepare` за доказательство активности.
-Чужие global/local/worktree hooksPath не перезаписывать и не обходить: non-ready
-до явной безопасной композиции. Не генерируй безусловный prepare, который
-перезаписывает чужой hooksPath. Канон формата, receipt и восстановления —
+Exit 0 and a fresh `ready: true` receipt are mandatory: locked bootstrap passed,
+and the declared bounded check actually started and succeeded.
+Missing dependencies and setup failure mean non-ready; do not submit code as verified.
+If `.githooks/pre-push` exists, the helper enables and verifies local
+`core.hooksPath=.githooks` independently of install/ignoreScripts/prepare; the hook
+must be executable. Neither a README nor lifecycle `prepare` proves activation.
+Do not overwrite or bypass foreign global/local/worktree hooksPath: readiness
+remains blocked until explicit safe composition. Do not generate an unconditional
+prepare that overwrites another hooksPath. Canonical format, receipt, and recovery:
 `<forge_home>/skills/fabrica/references/worktree-readiness.md`.
 
-## Обязательный набор
+## Mandatory check roles
 
-**Роли проверок — не расписание полного прогона.** Решение владельца21.11.2026,
-канон `~/Documents/projects/dotfiles/docs/checks-policy.md`: обычная задача проверяет
-изменённый путь и ближайший отказ; CI использует ограниченный измеренный профиль.
-Полный integration/coverage/mutation/audit-набор — только по отдельному запросу.
-Единый entrypoint поддерживает разные профили (`scripts/check`, `--full`), а не
-запускает всё на каждый push/pre-push. В отчёте обязательны профиль и фактический
-состав. Проекту не добавляются тяжёлые гейты ради наличия восьми строк таблицы.
+**Check roles are not a schedule for full-suite runs.** Owner decision 21.11.2026,
+canon `~/Documents/projects/dotfiles/docs/checks-policy.md`: ordinary tasks check
+the changed flow and its nearest failure; CI uses a bounded, measured profile.
+Full integration/coverage/mutation/audit suites require a separate request.
+One entry point supports profiles (`scripts/check`, `--full`); it does not run
+everything on every push/pre-push. Report the profile and actual checks run.
+Do not add heavy gates merely to fill eight table rows.
 
-При настройке CI: PR/default-branch вместо дублирующих push всех веток и PR;
-concurrency с отменой устаревших проверок; timeout каждой job; сумма минут всех
-jobs, кэш по lockfile, фильтры по применимости. Required check не оставляется в
-pending из-за path-фильтра. Полная мутация не выполняется автоматически даже на
-приёмке блока. Нужные роли остаются в жизненном цикле проекта, но периодичность
-и состав назначаются по риску изменения. Таймаут разбирается до повторного push.
+For CI: use PR/default-branch checks instead of duplicate all-branch push and PR
+runs; cancel superseded checks with concurrency; give every job a timeout;
+consider total job minutes, lockfile caches, and applicability filters. Do not
+leave required checks pending because of path filters. Full mutation runs are
+not automatic even at block acceptance. Keep the roles throughout the project
+lifecycle, choosing frequency and scope by change risk. Diagnose timeouts before
+another push.
 
-Семь ролей проверки кода, одинаковых для любого стека, и восьмая — для файлов
-состояния FURCA-проекта. Инструменты разные — роли те же.
+Seven code-check roles apply to every stack, plus an eighth for FURCA state files.
+Tools differ; roles do not.
 
-| Роль | Что ловит | Почему обязательна |
+| Role | Detects | Why required |
 |---|---|---|
-| Формат | расхождение в стиле | иначе диф блока не читается: правки смешаны с переформатированием |
-| Линт с типами | класс ошибок, а не стиль | типозависимые правила — единственные, которые ловят логику |
-| Проверка типов | контракт между блоками | блоки строятся параллельно и не видят друг друга |
-| Тесты с непадающим покрытием | падение покрытия | без порога покрытие уезжает молча |
-| Мёртвый код | неиспользуемые файлы, экспорты, зависимости | агент оставляет мусор, второй пары глаз нет |
-| Границы модулей | импорт мимо архитектуры | нарушение видно только при слиянии, то есть поздно |
-| Безопасность (скан) | утёкший секрет, инъекция, необойдённая авторизация | ошибка **молчит и дорога**: не краснеет сама, видна только когда уже используется. Прогон инструментов, не юнит-тесты — `references/security.md` |
-| Целостность номеров состояния (FURCA-проекты, шаг CI) | один номер T/Q/D в двух записях | две ветки взяли «следующий свободный» D326, git слил их без конфликта, ссылки ведут не в ту запись, и ничего не краснеет (decimus, 08.10.2026, #165) |
+| Formatting | style drift | otherwise block changes are mixed with reformatting and become unreadable |
+| Type-aware lint | classes of errors rather than style | type-dependent rules are the ones that catch logic errors |
+| Type checking | contracts between blocks | blocks are built in parallel without seeing one another |
+| Tests with nondecreasing coverage | declining coverage | without a floor, coverage silently erodes |
+| Dead code | unused files, exports, dependencies | agents leave debris without a second pair of eyes |
+| Module boundaries | imports bypassing the architecture | violations otherwise appear only at merge time, too late |
+| Security scan | leaked secrets, injection, missing authorization | failures are **silent and expensive**: they do not fail visibly and may appear only when exploited; use tools, not unit tests — `references/security.md` |
+| State-ID integrity (FURCA projects, CI step) | one T/Q/D ID in two records | two branches chose the next free D326, git merged without conflict, references resolve to the wrong record, and no check fails (decimus, 08.10.2026, #165) |
 
-Последняя строка — не про код, а про файлы состояния, и обязательна только в
-FURCA-проектах: `scripts/check-state-ids.sh`, копия `templates/state/check-ids.sh`,
-один шаг в CI проекта (`bash scripts/check-state-ids.sh`). Он обязан жить в
-проекте: у CI нет checkout'а FURCA, а сторож записи (`guard-state-ids.py`) смотрит
-в одну ветку и не видит соседнюю. Проверка учитывает прежние Dnnn и новые D-UUID4 ID в строках таблиц и
-заголовках решений, включая дубли между форматами. Ей нужны стандартные
-`sed`/`grep`/`sort`/`uniq`; генератору новых решений — Python 3.
+The last role concerns state files, not code, and is mandatory only for FURCA
+projects: `scripts/check-state-ids.sh`, copied from `templates/state/check-ids.sh`,
+runs as one project CI step (`bash scripts/check-state-ids.sh`). It must live in
+the project: CI has no FURCA checkout, while the write guard
+(`guard-state-ids.py`) sees only one branch. The checker handles legacy Dnnn and
+new D-UUID4 IDs in table rows and decision headings, including mixed-format
+duplicates. It requires standard `sed`/`grep`/`sort`/`uniq`; generating new
+decision IDs requires Python 3.
 
-## Плотность тестов — по цене ошибки, а не ровным слоем
+## Test density follows the cost of error
 
-Порог покрытия одинаков для всего проекта, а нужен он не везде одинаково.
-Требование «покрыть всё» даёт набор, где тестов больше, чем продукта (измерено:
-57 тысяч строк тестов против 36 тысяч строк кода), и большая часть этого веса
-приходится на места, где сбой и без теста виден с первого запуска.
+A project-wide coverage threshold does not imply equal testing needs everywhere.
+Covering everything produces more tests than product code: measured examples
+had 57 thousand test lines against 36 thousand code lines. Much of that weight
+covered failures already visible on the first run.
 
-Граница проходит по одному признаку — **молчит сбой или кричит**:
+The distinction is whether failure is **silent or visible**:
 
-| Что | Сбой | Чем держим |
+| Area | Failure | Protection |
 |---|---|---|
-| Ядро предметной области: расчёты, правила, данные, деньги | **молчит** — неверный результат доедет до получателя и сойдёт за верный | тесты до кода, проверка порчей, эталонные примеры с известным ответом |
-| Обвязка: хендлеры, роутеры, команды, инструменты, миграции | **кричит** — не работает, видно на первом запуске | запуск живого пути; тесты точечно, на разобранные дефекты |
-| Тексты, интерфейс, формулировки | виден глазом | смоук и взгляд, юнит-тестами не покрывается |
+| Domain core: calculations, rules, data, money | **silent** — incorrect output reaches its recipient as if correct | tests before code, corruption checks, reference examples with known answers |
+| Wiring: handlers, routers, commands, tools, migrations | **visible** — it does not work on first execution | exercise the real flow; targeted tests for understood defects |
+| Text, interface, wording | visible to the eye | smoke checks and visual inspection, not unit tests |
 
-Строка ядра пишется в принципы проекта поимённо — какие модули считаются ядром.
-Без имён правило превращается в «на усмотрение», и покрывается снова всё.
+Name the core modules in the project constitution. Without names, discretion
+replaces the rule and everything gets covered again.
 
-**Тест, переписываемый при изменении поведения, удаляется, а не чинится.**
-Признак — «переборка тестов» пачками: на живом проекте одно снятое поведение
-уронило 27 тестов разом. Такой тест привязан к реализации, а не к смыслу: он не
-поймал ни одного дефекта, но берёт плату при каждой правке.
+**Delete tests that must be rewritten whenever behavior changes, rather than
+repairing them.** A warning sign is mass test rebuilding: removing one behavior
+broke 27 tests in a live project. Such tests mirror implementation rather than
+meaning; they caught no defects but charged for every change.
 
-Набор заполняется в разделе «Проверки качества» техплана
-(`templates/plan.md`) — по одной строке на роль: команда и инструмент. **Там же
-объявляется формат машинного отчёта прогона** (JUnit XML умеют все
-распространённые раннеры, годится и родной JSON) и путь, куда раннер его пишет:
-по этому отчёту приёмка сверяет, сколько проверок выполнено и сколько пропущено.
-Без него гейт держится на коде возврата, а он одинаков и при двухстах выполненных
-проверках, и при нуле зарегистрированных.
+Fill in the technical plan's Quality checks section (`templates/plan.md`), one
+command/tool row per role. **Declare the machine-readable run report format and
+output path there too**: JUnit XML is widely supported; native JSON also works.
+Acceptance uses that report to reconcile executed and skipped checks. Exit codes
+alone look identical for two hundred executed checks and zero registered checks.
 
-**Объявить формат отчёта мало — нужна планка, которая краснеет сама.** Это
-правило стояло здесь и всё равно не сработало: на проекте с 2800 тестами гейт
-полгода был зелёным при 339 невыполненных проверках блока базы, потому что
-переменная с доступами не задавалась нигде, а пропуск по причине «базы рядом
-нет» считался законным. Тот же дефект во второй раз пришёл через отдельную
-цель `test-honest`, которая шла без доступов и молча снимала весь блок,
-оставаясь зелёной. Поэтому:
+**A report format alone is insufficient: a gate must fail on its own.** This rule
+was already documented yet failed in practice: a project with 2800 tests stayed
+green for six months with 339 database checks unexecuted because credentials were
+never configured and absence of a database was considered a legitimate skip.
+A separate `test-honest` target repeated the defect: no credentials, an entire
+block silently removed, a green result. Therefore:
 
-- **пропуски и ошибки сборки набора считаются падением** — это то, ради чего
-  правило и написано: невыполненная проверка ничего не проверила, и молчать об
-  этом гейт не должен;
-- **нижняя планка числа выполненных тестов — крайнее средство, а не норма**, и
-  ставится только там, где набор уже усыхал молча. Её цена замерена 17.09.2026:
-  два проекта независимо построили такую планку, потратив на неё последнее окно
-  подписки (в одном — 199 тысяч токенов на 32 проверки, проверяющие проверки), и
-  в обоих графах она встала против собственной задачи «удалить тесты-налог» —
-  удаление полезного мусора теперь краснит гейт, а опустить планку значит обойти
-  свой же сторож. Число выполненных тестов говорит об объёме набора и ничего не
-  говорит о том, ловит ли он хоть что-нибудь: на тех же проектах замер дал 30
-  дефектов за неделю при нуле, пойманных юнитами. **Планка не является отчётом о
-  прогрессе и в отчёт владельцу первой строкой не идёт** — там идёт то, что
-  пользователь теперь может сделать;
-- **от усыхания набора стережёт порча, а не счёт.** Испорти код, который гейт
-  обязан проверять, и убедись, что он покраснел, — это единственная проверка,
-  отвечающая на вопрос «а они что-нибудь проверяют». Она должна быть **командой
-  проекта** (`make porcha` или её аналог), а не тем, что диспетчер помнит сделать:
-  на живом прогоне её пропустили ровно потому, что она держалась на памяти;
-- **пропуск по причине «нет окружения» — падение, а не пропуск.** Законен
-  только пропуск, объявленный признаком платформы или помеченный как ожидаемый;
-  всё остальное означает, что проверка не выполнялась, и гейт обязан это
-  сказать вслух;
-- **у каждой цели прогона доступы одинаковые.** Вторая цель, отличающаяся от
-  основной набором переменных, — это вторая правда о состоянии проекта, и
-  зелёной она будет ровно тогда, когда проверяет меньше.
+- **Skips and test-collection errors count as failures.** An unexecuted check
+  checked nothing; the gate must not conceal this.
+- **A minimum executed-test count is a last resort, not a default.** Use it only
+  where a suite has already silently shrunk. Its cost was measured on 17.09.2026:
+  two projects independently spent their remaining subscription window building
+  such a floor (one used 199 thousand tokens on 32 checks of checks). Both graphs
+  then contradicted their own tasks to remove test overhead: deleting redundant
+  tests failed the gate, while lowering the floor bypassed their own guard.
+  Counts measure suite size, not defect detection: those projects had 30 defects
+  in a week and none caught by units. **The floor is not a progress report and
+  must not lead the owner summary**; lead with what users can now do.
+- **Guard against silent shrinkage through corruption, not counting.** Break the
+  code the gate must check and verify that it fails. This alone establishes
+  whether the checks check anything. Make it a **project command**
+  (`make porcha` or equivalent), not a remembered dispatcher action; a live run
+  omitted it precisely because it relied on memory.
+- **Missing environment is a failure, not a skip.** Only platform-declared or
+  explicitly expected skips are legitimate; otherwise the check did not execute
+  and the gate must say so.
+- **Every run target uses the same access configuration.** A second target with
+  different environment variables creates a second truth about project health
+  and goes green precisely when it checks less.
 
-Тестовый
-стандарт и порог покрытия живут в принципах проекта
-(`templates/constitution.md`, раздел «Тестовый стандарт»), Definition of Done
-блока — в `templates/block.md`.
+The testing standard and coverage floor live in the constitution
+(`templates/constitution.md`, Testing standard); block Definition of Done lives
+in `templates/block.md`.
 
-## Границы модулей выводятся из графа блоков
+## Derive module boundaries from the block graph
 
-У FURCA есть то, чего обычно нет: утверждённый владельцем граф блоков и
-контракты между ними (`templates/plan.md`, разделы «Блоки и граф зависимостей»
-и «Контракты между блоками»). Из графа правило границ выводится механически:
-блок импортирует только то, от чего зависит по графу; обратное направление
-запрещено.
+FURCA has an owner-approved block graph and inter-block contracts
+(`templates/plan.md`, Blocks and dependency graph / Contracts between blocks).
+Derive the boundary rule mechanically: a block imports only its graph
+dependencies; reverse imports are forbidden.
 
-Это единственная проверка, которая ловит специфический риск параллельной
-стройки: блок-агенты работают в изолированных копиях, друг друга не видят, и
-нарушение границы всплывает только при слиянии — сейчас его ищет глазами
-диспетчер.
+This catches a specific risk of parallel builds: isolated block agents cannot
+see each other's work, and violations otherwise surface at merge time, where
+the dispatcher currently inspects them manually.
 
-## Карантин свежих версий пакетов — сразу, не по условию
+## Quarantine fresh package releases from the start
 
-Это не проверка, а настройка установки, и она стоит одну строку в конфиге
-пакетного менеджера: версии моложе N дней не берутся. Ставится с первой
-установкой зависимостей и не зависит от зрелости продукта — угроза направлена не
-на пользователей продукта, а на машину, которая выполняет установку, и на
-цепочку поставки будущего релиза. Момент максимальной пользы как раз в начале:
-дерево зависимостей ставится целиком и разом.
+This is an installation setting, not a check: exclude releases younger than N
+days with one package-manager configuration line. Set it at the first dependency
+install regardless of product maturity: the threat targets the installing machine
+and the future release supply chain, not product users. The initial complete
+dependency-tree installation is when it helps most.
 
-| Менеджер | Ключ | Проверено |
+| Manager | Key | Verified |
 |---|---|---|
-| npm | `min-release-age` (в днях), флагом или в `.npmrc` | npm 11.13.0: `--min-release-age=7` ставит нормально, заведомо большое значение отсекает все версии и падает `ENOVERSIONS` |
+| npm | `min-release-age` (days), flag or `.npmrc` | npm 11.13.0: `--min-release-age=7` installs normally; an intentionally excessive age excludes all versions and fails with `ENOVERSIONS` |
 | pnpm | `minimumReleaseAge` | pnpm 11.9.0 |
 
-Названия у менеджеров разные — не переносить ключ pnpm в npm. Разумное значение
-— от трёх до семи дней. Обязательный сосед — установка из лока в CI, иначе
-карантин обходится сам собой.
+Do not transfer pnpm's key to npm. Three to seven days is reasonable. Pair it
+with locked installation in CI; otherwise the quarantine defeats itself.
 
-## Ситуативные проверки
+## Conditional checks
 
-Опция ставится только когда выполнено её условие. У каждой есть и условие
-«когда не надо» — без него опция становится дефолтом, который кто-то включит
-на всякий случай.
+Enable an option only when its condition holds. Each also needs a condition
+for leaving it out; otherwise somebody enables it by default just in case.
 
-| Проверка | Включать когда | НЕ включать когда |
+| Check | Enable when | Do NOT enable when |
 |---|---|---|
-| Мутационный прогон | есть модуль, где ошибка стоит денег или необратима | на всём проекте: прогон дороже в разы, ценность вне критичного модуля почти нулевая |
-| Диф контракта API | фронт и бэк раскатываются раздельно | раскатка одна: расхождение поймает компилятор через сгенерированный клиент |
-| Бюджеты страницы и бандла | есть живой трафик | продукт не в бою: гейт падает от загрузки раннера и его отключат |
-| Проверка доступности прогоном | появились экраны | до экранов проверять нечего |
-| Порог дублирования | дубли уже мешали менять код | по умолчанию: он воюет с правилом «абстракция после устоявшегося повтора» |
+| Mutation run | an error in a module costs money or is irreversible | across the whole project: far more expensive, almost no value outside critical modules |
+| API contract diff | frontend and backend deploy independently | one deployment: generated clients let the compiler catch mismatches |
+| Page and bundle budgets | real traffic exists | before production: runner load makes the gate flaky and it gets disabled |
+| Accessibility run | screens exist | before screens, there is nothing to check |
+| Duplication threshold | duplication has already impeded changes | by default: it fights abstraction only after a stable repetition |
 
-## По стекам
+## By stack
 
-- TypeScript и Node — `references/typescript.md`
+- TypeScript and Node — `references/typescript.md`
 - Python — `references/python.md`
 - Deno — `references/deno.md`
 
-Стека нет в списке — взять семь ролей из обязательного набора и подобрать
-инструменты по ним, а не искать «лучшие практики» вообще.
+For an unlisted stack, select tools for the seven mandatory roles rather than
+searching for generic best practices.
 
-## Свежесть
+## Currency
 
-**Сверено 26.08.2026.** Перепроверить **26.11.2026** или раньше — по событию:
-мажорная версия линтера, компилятора или рантайма; падение линта сразу после
-обновления зависимостей; инструмент из каталога перестал релизиться.
+**Checked 26.08.2026.** Recheck **26.11.2026** or earlier after a major linter,
+compiler, or runtime release; lint failures immediately after dependency updates;
+or a catalog tool stops releasing.
 
-Способ перепроверки и источники — `docs/research/2026-08-26-quality-gates.md`.
-Пометка о сроке живёт задачей в беклоге системы, а не только этой строкой:
-строка в файле сама себя не напомнит.
+Recheck procedure and sources: `docs/research/2026-08-26-quality-gates.md`.
+The due date also belongs in the system backlog; this file cannot remind anyone.
 
-## Команда попадает сюда только после запуска
+## Commands enter this catalog only after execution
 
-Версия из реестра не доказывает, что команда работает. Три ошибки этого каталога
-были ровно такими: флаг `--threshold` у `deno coverage`, которого нет в рантайме;
-`root_packages` одной строкой, который парсер разбирает посимвольно;
-типизированные наборы линта без `files`, которые роняют прогон на первом
-нетипизированном файле. Все три выглядели правдоподобно и все три не запускались
-ни разу.
+A registry version does not prove a working command. Three catalog errors were
+an unsupported `deno coverage --threshold` flag, `root_packages` parsed character
+by character from one string, and typed lint presets without `files` that failed
+on the first untyped file. All looked plausible; none had been run.
 
-Отсюда правило для правок этого каталога: команда, конфиг или флаг добавляется в
-справку **после того, как прогнан** — и прогнан не только на чистом входе, но и
-на испорченном. Проверка, которая не падает на нарушении, ничего не проверяет, а
-хуже того — выглядит работающей. Что именно прогонялось и на каких версиях —
-в `docs/research/2026-08-26-quality-gates.md`.
+Add a command, config, or flag to the catalog **after running it**, on both valid
+and deliberately broken input. A check that stays green on a violation checks
+nothing and, worse, appears trustworthy. Actual runs and versions are recorded
+in `docs/research/2026-08-26-quality-gates.md`.
 
-## Частые ошибки
+## Common mistakes
 
-- **Выдать проекту канон на сотню практик вместо конфигов.** Правило,
-  проверяемое машиной, в прозе стоит контекст на каждом ходу и работает
-  вероятностно. В документе остаётся «почему» и цена ошибки, механика — в конфиге.
-- **Включить пресет плагина целиком.** Пресеты набиты правилами шире канона
-  проекта и пересекаются между собой: одна строка кода получает два сообщения
-  от двух плагинов. Берутся конкретные правила.
-- **Включить правило как «ошибка» без замера.** Порядок: включить
-  предупреждением, посчитать нарушения, починить, поднять до ошибки.
-- **Повесить медленные проверки на pre-commit.** Мёртвый код и границы смотрят
-  граф целиком. Их место — сдача блока и приёмка, не каждый коммит.
-- **Сделать порог покрытия абсолютным условием приёмки.** Порог держится
-  **относительным**: покрытие не ниже, чем на прошлой приёмке этого проекта.
-  Абсолютная цифра (80% и подобные) остаётся ориентиром в принципах проекта, но
-  блок по ней не заворачивается — решение 28.08.2026 по замеру 61 дефекта: ни
-  одного из них абсолютный порог не поймал, зато он подталкивает дописывать тесты
-  без ассертов ради процента, а такой тест засчитывается выполненной проверкой.
-  Относительный порог ловит то, ради чего роль и заведена, — молчаливую
-  деградацию, — и опирается на числа, которые приёмка и так пишет в журнал.
-- **Поставить порог покрытия выше факта.** Порог запрещает падение, а не
-  требует разового рывка. Ставится по факту, округлённому вниз.
+- **Giving a project a hundred prose practices instead of configuration.**
+  Machine-enforceable prose consumes context every turn and works probabilistically.
+  Keep rationale and error cost in documents, mechanics in config.
+- **Enabling a plugin preset wholesale.** Presets exceed project policy and overlap;
+  one line receives duplicate diagnostics. Select individual rules.
+- **Enabling an error rule without measuring it.** Start as a warning, count
+  violations, fix them, then promote to error.
+- **Putting slow checks in pre-commit.** Dead-code and boundary checks inspect the
+  whole graph; run them at block handoff/acceptance, not every commit.
+- **Making absolute coverage an acceptance condition.** Keep the floor
+  **relative**: no lower than the project's preceding acceptance. Absolute values
+  such as 80% remain constitutional guidance, not reasons to reject a block.
+  Decision 28.08.2026 followed 61 measured defects: an absolute floor caught none
+  and encouraged assertion-free tests for percentages, counted as executed checks.
+  A relative floor catches silent degradation using numbers already logged.
+- **Setting coverage above reality.** A floor prevents decline rather than
+  demanding an immediate leap. Set it from measured coverage, rounded down.

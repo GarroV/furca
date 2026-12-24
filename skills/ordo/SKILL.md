@@ -1,121 +1,108 @@
 ---
 name: ordo
-description: Заводит новый FURCA-проект и ведёт его от одной фразы до утверждённого пакета документов — анкета с владельцем, автоматическое исследование, брейншторм только по развилкам, имя продукта, принципы, спека, экранный эталон, техплан, блоки, граф задач, репозиторий с задачами в Issues. Триггеры (RU) "новый проект", "начать новый проект", "заведи проект", "форджани проект". Триггеры (EN) "new project", "start a project", "forge new". Заканчивается остановкой на гейте, стройку не запускает — она за отдельной командой.
+description: Starts a FURCA project and takes it from one sentence to an approved document package — owner intake, autonomous research, brainstorm limited to unresolved choices, product name, constitution, spec, screen reference, technical plan, blocks, task graph, and repository with Issues. Invocation aliases (RU) "новый проект", "начать новый проект", "заведи проект", "форджани проект". Invocation aliases (EN) "new project", "start a project", "forge new". Stops at the approval gate; building requires a separate command.
 ---
 
 # ordo
 
-Готовит проект к автономной стройке. На входе — одна фраза владельца о продукте.
-На выходе — репозиторий, в котором лежит полный, согласованный пакет документов и
-граф задач, по которому стройка сможет идти без владельца.
+Prepare a project for autonomous building. Input: one owner sentence about a
+product. Output: a repository with a complete agreed document package and a task
+graph that can be built without the owner.
 
-Работа делится на пять фаз: **анкета** (у экрана, с владельцем) →
-**исследование** (без владельца) → **брейншторм** (снова с владельцем, только по
-развилкам) → **имя продукта** → **документы**. Заканчивается гейтом: пока владелец не сказал «ок»,
-стройка не начинается.
+Five phases: **intake** (with the owner) → **research** (without the owner) →
+**brainstorm** (with the owner, unresolved choices only) → **product name** →
+**documents**. End at a gate: building does not begin until owner approval.
 
-## Границы
+## Boundaries
 
-- **Продукт здесь не строится.** Ни одной строки кода продукта: только документы,
-  файлы состояния и пустой каркас репозитория. Стройка — отдельная команда.
-- **Ничего внешнего без подтверждения.** Каталог проекта, репозиторий на GitHub,
-  задачи в Issues создаются только после явного «да» владельца в этом разговоре.
-  Базы, домены, платные ресурсы не создаются вообще — их отсутствие фиксируется
-  в анкете и уходит в задачи.
-- **Ни одного вопроса, ответ на который уже есть в файлах.** Если владелец
-  прислал текст (ТЗ, спека, переписка) — он читается до разговора, и всё, что в
-  нём сказано, переносится в анкету с пометкой «из документа».
-- **Секреты не попадают в git.** Значения ключей — только в `.env`, который
-  внесён в `.gitignore` до первого коммита.
+- **Do not build the product here.** No product code: only documents, state files,
+  and an empty repository skeleton. Building is a separate command.
+- **No external actions without confirmation.** Creating the project directory,
+  GitHub repository, and Issues requires explicit owner approval in this
+  conversation. Never create databases, domains, or paid resources here; record
+  missing resources in the intake and tasks.
+- **Do not ask questions already answered in files.** Read provided requirements,
+  specs, and correspondence before discussion; transfer their facts into the
+  intake, marked as originating from a document.
+- **No secrets in git.** Values belong only in `.env`, added to `.gitignore`
+  before the first commit.
 
-## Шаг 0 — настройки
+## Step 0 — settings
 
-1. Прочитай `~/.claude/furca/profile.md`, возьми `forge_home`.
-2. Прочитай `<forge_home>/config.defaults.md`; значения из шапки профиля
-   перекрывают дефолты.
-3. Тебе нужны: `language`, `session_model_recommended`, `agent_models`, `test_platform`
-   (площадка по умолчанию, когда у проекта своей нет), `telegram`.
-   **Анкету задаёшь и все документы проекта пишешь на `language`.** Сама система
-   написана по-английски независимо от него: её шаблоны читает не только владелец,
-   но и любой, кому систему передали. Демонстрационные данные в построенном
-   продукте — всегда английские, независимо от языка проекта.
-4. **Скажи владельцу, какой моделью пойдёт подготовка проекта.** Анкету,
-   брейншторм, спеку и синтез исследования делаешь ты сам, а свою модель ты
-   поменять не можешь — её задаёт владелец через `/model` или `claude --model`.
-   Возьми имя своей модели из системного промпта и сравни с
-   `session_model_recommended`. Не совпало — скажи одной строкой: «подготовку веду
-   на <модель>, рекомендуется <рекомендация>; переключить — `/model`, сейчас это
-   ещё дешево, потому что контекста почти нет». Это лучшее место для такой
-   подсказки: **дальше начнётся анкета, и решения из неё определяют весь проект.**
-   Владелец отказался или промолчал — работай на текущей модели, не настаивай.
+1. Read `~/.claude/furca/profile.md` and `forge_home`.
+2. Read `<forge_home>/config.defaults.md`; profile frontmatter overrides defaults.
+3. Read `language`, `session_model_recommended`, `agent_models`, `test_platform`
+   (default when a project has no platform), and `telegram`.
+   **Conduct intake and write all project documents in arbitrary `language`,
+   with English fallback.** The system itself remains English for transfer to
+   other readers. Product demo data is always English regardless of project language.
+4. **Tell the owner which model will prepare the project.** You conduct intake,
+   brainstorming, specification, and research synthesis; the owner selects your
+   model through `/model` or `claude --model`. Read your model from the system
+   prompt and compare with `session_model_recommended`. If different, give one
+   line naming <модель>, recommendation <рекомендация>, and `/model`; switching
+   is still cheap before context grows. This is the right moment because intake
+   decisions shape the entire project. If the owner declines or is silent,
+   continue with the current model without insisting.
 
-Если профиля нет — скажи об этом одной строкой и останови работу: без
-`forge_home` неизвестно, где лежат шаблоны, а без шаблонов эта команда
-бессмысленна. Подсказка владельцу: запустить `install.sh` из репозитория системы.
+Missing profile: explain in one line and stop. Without `forge_home` templates
+cannot be located, making this command unusable. Ask the owner to run
+`install.sh` from the system repository.
 
-## Шаг 1 — где будет жить проект
+## Step 1 — where the project lives
 
-Сначала выясни, **новый это проект или уже существующий** — от этого зависит
-почти всё дальнейшее. Определяй по тому, что видно до анкеты: текущий каталог уже
-репозиторий с кодом, или владелец указал путь к существующему проекту → случай Б.
-Если из фразы владельца это не ясно, задай **ровно один** вопрос: «это новый
-проект или продолжаем существующий?» — и запиши ответ как первую строку секции 0
-анкеты, чтобы на шаге 3 не спрашивать то же второй раз.
+First determine whether the project is new or existing. An existing code
+repository in the current directory, or an owner-provided existing path, means
+case B. If unclear, ask exactly one new-versus-existing question and record the
+answer as the first line of intake section 0; do not ask again in step 3.
 
-**Случай А: проекта ещё нет.**
+**Case A: no project yet.**
 
-1. Придумай короткое **рабочее** имя-слаг из фразы владельца (латиница, дефисы:
-   «сокращалка ссылок» → `url-shortener`). Это имя каталога на время подготовки, а
-   не имя продукта: настоящее подбирается с владельцем на шаге 6, когда уже понятно,
-   что строим.
-2. Покажи полный путь, куда собираешься создать каталог (рядом с текущим
-   каталогом, если владелец не указал другой), и **спроси подтверждение**. Путь
-   — единственное, что здесь спрашивается: создавать каталоги в неожиданных
-   местах нельзя.
-3. После «да»: создай каталог, `git init`, создай `.gitignore` (минимум: `.env`,
-   каталоги зависимостей и сборки) и пустой `.env`.
+1. Derive a short **working** slug in Latin letters and hyphens from the idea,
+   such as `url-shortener`. This is a preparation directory name, not a product
+   name; choose the real name with the owner in step 6 after understanding the product.
+2. Show the full directory path (beside the current directory unless the owner
+   chose another location) and **request confirmation**. Only the path is being
+   asked here; do not create directories in unexpected places.
+3. After approval, create the directory, `git init`, `.gitignore` (at least
+   `.env`, dependency and build directories), and an empty `.env`.
 
-**Случай Б: продукт или код уже есть.**
+**Case B: product or code exists.**
 
-1. Работай **в существующем репозитории**, не создавай новый каталог и не делай
-   `git init`.
-2. Ничего не перезаписывай. Если `docs/furca/` уже существует — это не новый
-   проект, а прерванный или повторный запуск: переходи к шагу 2 и продолжай с
-   того места, где остановились.
-3. Существующий `.gitignore` дополняется, а не заменяется; убедись, что `.env`
-   в нём есть.
+1. Work **in its existing repository**; no new directory or `git init`.
+2. Overwrite nothing. Existing `docs/furca/` means an interrupted/repeated run:
+   proceed to step 2 and resume.
+3. Extend the existing `.gitignore`, never replace it; ensure it contains `.env`.
 
-В обоих случаях создай из шаблонов `<forge_home>/templates/state/` четыре файла
-состояния: `tasks.md` и `progress.md` — в корне проекта, `questions.md` и
-`decisions.md` — в `docs/furca/`. Копируются как есть, вместе со строками-
-подсказками: их формат разбирают другие команды. Рядом скопируй
-`<forge_home>/templates/state/check-ids.sh` в `scripts/check-state-ids.sh`
-проекта (исполняемым), а `new-decision-id.py` — в `scripts/new-decision-id.py`.
-Скопируй также `check-decision-links.py` рядом в `scripts/`: автономная проверка
-отклоняет активные ссылки задач на явно отменённые решения.
-Новые решения получают ID выводом `python3 scripts/new-decision-id.py`: `D-` +
-UUID4 (32 строчных hex-символа). Старые D001 и ссылки сохраняй. Не выбирай
-максимальный номер по веткам: независимые сессии всё равно могут выдать один номер.
-Добавь в CI проекта шаг `bash scripts/check-state-ids.sh`
-(см. `admissio`): дубль номера из двух параллельных веток git сливает без
-конфликта, а у CI проекта нет checkout'а FURCA.
+In either case, copy four `<forge_home>/templates/state/` templates:
+`tasks.md` and `progress.md` at root, `questions.md` and `decisions.md` under
+`docs/furca/`. Copy them unchanged, including instructional rows; other commands
+parse the format. Copy `<forge_home>/templates/state/check-ids.sh` to executable
+`scripts/check-state-ids.sh`, `new-decision-id.py` to
+`scripts/new-decision-id.py`, and `check-decision-links.py` alongside them.
+The standalone checker rejects active task references to explicitly cancelled decisions.
 
-## Шаг 2 — правило продолжения (читать до начала работы)
+Generate new IDs with `python3 scripts/new-decision-id.py`: `D-` plus UUID4
+(32 lowercase hex characters). Preserve legacy D001 and references. Do not choose
+a maximum number across branches; independent sessions can still collide.
+Add project CI step `bash scripts/check-state-ids.sh` (see `admissio`):
+git merges duplicate IDs from parallel branches without conflict, and project CI
+does not have a FURCA checkout.
 
-Эта команда обязана переживать падение сессии. Поэтому:
+## Step 2 — resumption rule (read before starting)
 
-- **После каждой завершённой фазы** — запись в `progress.md` строкой
-  `YYYY-MM-DD HH:MM [setup] <что сделано>` и коммит. Не «в конце», а сразу:
-  незакоммиченная фаза считается несделанной.
-- **Повторный запуск в том же проекте — это продолжение, а не начало.** Прочитай
-  `progress.md` и посмотри, какие фазы уже отмечены, и какие файлы уже есть в
-  `docs/furca/`. Продолжай с первой незавершённой фазы. Ничего уже сделанного не
-  переспрашивай и не перезаписывай.
-- **Незавершённая анкета — не повод начинать её заново.** Секции пишутся в
-  `docs/furca/intake.md` по мере заполнения, и продолжать надо с первой, где нет
-  ответов.
+This command must survive session failure:
 
-## Шаг 3 — фаза 1: анкета
+- **After every completed phase**, append
+  `YYYY-MM-DD HH:MM [setup] <что сделано>` to `progress.md` and commit immediately,
+  not at the end. An uncommitted phase is incomplete.
+- **A repeated run resumes rather than restarts.** Read the log and existing
+  `docs/furca/` files; continue from the first unfinished phase. Do not reask
+  settled questions or overwrite completed work.
+- **An unfinished intake is not a reason to restart it.** Sections are saved
+  incrementally to `docs/furca/intake.md`; resume at the first unanswered section.
+
+## Step 3 — phase 1: intake
 
 **Clarify meaning, not just fields.** Read
 [requirements.md](references/requirements.md) for this phase, the brainstorm and
@@ -124,173 +111,136 @@ record settled requirements immediately, including limits and forbidden behavior
 Reuse existing canonical docs and delegated decisions; do not add an interview to
 a clear small fix or another approval gate.
 
-Модель для этой фазы — роль `intake` из настроек.
+Use the configured `intake` role model for this phase.
 
-1. Если владелец приложил текст (ТЗ, спека, переписка, расшифровка) — **прочитай
-   его целиком до первого вопроса**.
-2. Скопируй `<forge_home>/templates/intake.md` в `docs/furca/intake.md` и веди
-   владельца по нему **в порядке шаблона**, начиная с секции 0. Если
-   `docs/furca/intake.md` уже существует — **не перезаписывай его**: это
-   прерванный проход, продолжай с первой секции без ответов.
-3. Правила самой анкеты (как трактовать «не знаю», как помечать пропуски, сколько
-   уточнений допустимо) описаны в её шапке — они обязательны, отдельно их здесь
-   не дублируем.
-4. **Секция 0 определяет остальной разговор.** Её таблица правил ветвления — не
-   справка: если владелец сказал «есть живые пользователи», значит проверки на
-   живой базе запрещены дальше везде, и это должно попасть в принципы проекта на
-   шаге 7.
-5. **Доступы из секции E проверяются на месте.** Для каждой заполненной
-   подсекции выполни смоук-команду и запиши фактический результат: `✅` — команда
-   выполнилась успешно, `❌` — нет. Записывать `✅` без запуска команды нельзя:
-   ложное «доступ есть» всплывёт на раскатке, когда всё уже построено. Если
-   команды для проверки не существует — пиши «не проверялось», а не `✅`.
-6. **Значения секретов сразу в `.env`**, в анкету — только имя переменной.
-7. Секцию записывай в файл сразу по её завершении.
-8. Заполни блок «Покрытие» в конце анкеты. Каждый ресурс со `❌` и каждая строка
-   из «Осталось выяснить» превращаются в задачу на шаге 7 — не теряй их.
+1. **Read all provided material before the first question**: requirements, spec,
+   correspondence, transcript.
+2. Copy `<forge_home>/templates/intake.md` to `docs/furca/intake.md` and follow
+   **template order**, starting at section 0. If the intake exists, do not
+   overwrite it; resume at the first section without answers.
+3. The intake header's rules for unknown answers, skips, and follow-ups are
+   mandatory; do not duplicate them here.
+4. **Section 0 determines the rest of the discussion.** Its branching table is
+   operative: live users prohibit live-database checks throughout and must
+   become a constitutional constraint in step 7.
+5. **Check section E access immediately.** For each filled subsection, execute
+   its smoke command and record the actual result: `✅` for success, `❌` for
+   failure. Never mark success without execution; false access claims otherwise
+   surface only after building, at deployment. If no check command exists, record
+   not checked rather than `✅`.
+6. **Secret values go directly into `.env`**; only names enter the intake.
+7. Save each section immediately on completion.
+8. Complete the intake's Coverage block. Every `❌` resource and unresolved item
+   becomes a step 7 task; lose none.
 
-Вопрос, на который владелец не может ответить сейчас и который **не блокирует**
-подготовку, заводится в `questions.md` со статусом `open`. Вопрос, на который он
-сказал «решай сам», не остаётся вопросом: решение принимается на брейншторме или
-на шаге 7 и пишется в `decisions.md` с `кто: auto`.
+An unanswered question that does **not block** preparation becomes an `open`
+`questions.md` row. Delegated decisions do not remain questions: decide during
+brainstorming or step 7 and record in `decisions.md` with `кто: auto`.
 
-Фаза закончена → запись в журнал + коммит.
+Phase complete → log and commit.
 
-## Шаг 4 — фаза 2: исследование
+## Step 4 — phase 2: research
 
-Владелец здесь свободен, скажи ему об этом прямо: «дальше без тебя, вернусь с
-находками». **И ровно поэтому первым делом не дай машине заснуть.** Фаза, на
-которой владелец отходит от машины, — это фаза, на которой она уходит в сон по
-простою, а фоновые агенты умирают с `Your computer went to sleep mid-response`.
-Так подряд погибли три поисковых агента: первый не успел записать ни строчки,
-двое других оборвались, написав 120 и 86 строк.
+Tell the owner that this phase proceeds without them and you will return with
+findings. **Prevent idle sleep first.** This is precisely when the owner leaves
+and background agents die with `Your computer went to sleep mid-response`.
+Three research agents were lost this way: one wrote nothing; two stopped after
+120 and 86 lines.
 
-Защиту бери **на всю фазу, а не на каждого агента**: обёртка вокруг отдельного
-запуска снимет её, как только этот агент закончит, и остальные останутся без
-прикрытия. На macOS — `caffeinate -i -s -w <pid сессии>` фоном (`-i` — сон по
-простою, `-s` — сон системы, действует только от сети; `-d` и `-u` не нужны, они
-держат включённым экран), на Windows — `powercfg` или `SetThreadExecutionState`.
-Сними её на выходе из фазы и ограничь по времени. **Скажи владельцу той же
-строкой**, что защита включена и чего она не покрывает: закрытая крышка сном
-управляется мимо любых блокировок, работа от батареи отменяет `-s`. Проверить,
-что защита держится, — `pmset -g assertions`.
+Protect **the whole phase**, not each agent: a per-agent wrapper releases its
+protection while other agents still run. On macOS, run
+`caffeinate -i -s -w <pid сессии>` in the background: `-i` prevents idle sleep,
+`-s` prevents system sleep on mains power; avoid `-d`/`-u` because they keep
+the display on. On Windows use `powercfg` or `SetThreadExecutionState`.
+Bound protection in time and remove it on phase exit. Tell the owner it is on
+and its limits in the same line: lid closure bypasses assertions, battery power
+disables `-s`. Verify with `pmset -g assertions`.
 
-**Оборвавшегося агента догоняй, а не перезапускай:** его файл уже на диске,
-сообщение «продолжай с того места, допиши недостающее» дешевле нового поиска.
-Обрыв по сну — отказ среды, а не негодный результат, и попытку перезапуска он не
-тратит. **Поисковые агенты запускаются типом `exploratio`**
-(`subagent_type: exploratio`): модель для этой роли зашита в определении
-`<forge_home>/agents/exploratio.md` и применяется сама. Безымянным агентом
-общего назначения их запускать нельзя — тогда они молча наследуют модель сессии, и
-роль перестаёт существовать (именно так она и не работала до 07.08.2026).
-Исключение одно: непустой `agent_models.research_search` в профиле — тогда передай
-`model` явным параметром. **Синтез отчёта делаешь ты сам**, на модели сессии.
+**Continue interrupted agents instead of starting over.** Their files are
+already on disk; finishing missing work is cheaper than repeating research.
+Sleep interruptions are environment failures, not invalid results, and do not
+consume the substantive retry allowance. **Launch researchers as `exploratio`**
+(`subagent_type: exploratio`); its model is defined in
+`<forge_home>/agents/exploratio.md`. Do not use unnamed general-purpose agents,
+which silently inherit the session model and erase the role (as before 07.08.2026).
+The sole override is nonempty profile `agent_models.research_search`, passed as
+explicit `model`. **Synthesize the report yourself** with the session model.
 
-Запуск упал «agent type not found» — система обновилась, а сессия открыта раньше,
-чем появились определения. Реестр открытой сессии обновляется с задержкой, поэтому
-сначала повтори запуск чуть позже; не помогло — скажи владельцу, что нужен
-перезапуск Claude Code. **Тип агента общим не подменяй ни в каком случае**:
-исследование на модели сессии выглядит как выполненная фаза, но роли в нём уже нет.
-Анкета к этому моменту записана в файл, так что перезапуск ничего не теряет.
+On `agent type not found`, definitions may be newer than the session. Retry
+after the registry refresh delay; if still failing, tell the owner a Claude Code
+restart is needed. **Never substitute a generic agent.** The intake is saved,
+so restarting does not lose it.
 
-1. Собери короткую выжимку анкеты (что за продукт, поверхности, must-функционал,
-   ограничения) и список вопросов с меткой `[research]`, на которые владелец
-   ответил «не знаю».
-2. Запусти **параллельно** трёх фоновых агентов, каждому — выжимка и его задача:
-   - **готовые решения**: `gh search repos` и `gh search code` — что уже
-     существует и закрывает часть задачи; для каждой находки ссылка, лицензия,
-     что именно переиспользуем;
-   - **рынок и референсы**: аналоги продукта, их удачные и неудачные решения;
-   - **стек**: документация библиотек и версии, известные несовместимости.
-3. **Каждый агент пишет находки в свой файл** `docs/furca/research/<направление>.md`
-   — по находке за раз, сразу, а не одним длинным ответом в конце. Это не
-   аккуратность, а живучесть: длинный финальный ответ — самое хрупкое место
-   фонового агента, обрыв связи на нём уносит всю работу, хотя поиск уже сделан.
-   Файл на агента, а не общий — так они не топчут друг друга. Возвращать в ответе
-   агент должен короткую сводку и путь к своему файлу.
-4. Требования к агентам, которые надо передать в промпт: **ссылка на каждое
-   утверждение**; читать первоисточник, а не описание; честно отделять
-   «прочитано целиком» от «просмотрено по заголовку». Находка без ссылки не
-   находка.
-5. **Агент может не вернуться** — упасть на ошибке связи, оборваться на середине,
-   отдать пустой результат. Это не редкость, а обычный случай, и молчать о нём
-   нельзя: отчёт, в котором тихо не хватает целого направления поиска, выглядит
-   полным и уводит стройку в сторону. Порядок такой:
-   - **сначала посмотри его файл** из пункта 3: часть находок обычно уже там, и
-     перезапускать поиск с нуля не нужно — задача перезапуска в том, чтобы
-     дособрать недостающее;
-   - **отличай временную ошибку среды от исчерпанной попытки.** Перегрузка
-     сервера, лимит запросов, обрыв связи — это «повтори позже», а не «направление
-     не даётся»: подожди и запусти снова, такие падения в счёт попыток не идут.
-     Попытка израсходована только тогда, когда агент отработал и вернул негодный
-     результат;
-   - перезапусти упавшего агента **один раз**, передав ему, что уже собрано;
-   - если среда лежит и повторы не проходят — **собери это направление сам**,
-     своими поисковыми вызовами, записывая в тот же файл. Направление важнее
-     способа его получить;
-   - упал второй раз по существу — синтезируй отчёт из того, что есть, и **явно
-     напиши в отчёте**, какое направление осталось непокрытым и почему;
-   - плюс заведи задачу в `tasks.md` на добор этого направления и запись в
-     журнал. Направление, потерянное молча, всплывёт уже кодом, написанным не по
-     тем данным.
-6. Синтезируй `docs/furca/research-report.md` по
-   `<forge_home>/templates/research-report.md`. Секция «Развилки для
-   брейншторма» — обязательная и не может быть пустой: если исследование не
-   вскрыло ни одной развилки, это признак, что агенты искали плохо, а не что
-   выборов нет.
-7. Каждая развилка формулируется как «суть выбора / варианты / рекомендация с
-   обоснованием». Рекомендация обязательна — на брейншторме владелец должен
-   иметь возможность согласиться, а не выбирать в вакууме.
+1. Summarize product, surfaces, must features, constraints, and intake unknowns
+   tagged `[research]`.
+2. Launch three background agents **in parallel**, each with the summary:
+   - **Existing solutions**: `gh search repos` and `gh search code`; link,
+     license, and exactly what can be reused for each result.
+   - **Market and references**: comparable products, good and poor choices.
+   - **Stack**: library documentation, versions, known incompatibilities.
+3. **Each writes its own** `docs/furca/research/<направление>.md`, one finding
+   at a time immediately, not one long final answer. Final responses are fragile:
+   a connection loss can discard completed research. Separate files avoid
+   overwrites. Return a short summary and the file path.
+4. Agent prompts require **a link for every claim**, reading primary sources
+   rather than descriptions, and honestly distinguishing full reading from
+   title-only inspection. Unlinked findings do not count.
+5. **An agent may not return**: connection failure, interruption, empty output.
+   Do not silently make an incomplete report look complete:
+   - inspect its file first and collect only missing work;
+   - distinguish temporary environment failures (overload, rate limits,
+     disconnection) from an exhausted attempt. Wait and retry environment failures
+     without counting them; only a completed but unusable result consumes an attempt;
+   - retry a failed agent **once**, supplying collected material;
+   - if the environment prevents retries, research that direction yourself
+     with your search tools into the same file;
+   - after a second substantive failure, synthesize available findings and
+     explicitly name the uncovered direction and reason;
+   - add a collection task to `tasks.md` and a log entry. Silently lost research
+     later becomes code built on incomplete evidence.
+6. Synthesize `docs/furca/research-report.md` from
+   `<forge_home>/templates/research-report.md`. Choices for brainstorming is
+   mandatory and nonempty: finding no choices indicates poor research, not none to make.
+7. Each choice states the decision, alternatives, and a recommendation with
+   rationale. A recommendation is mandatory so the owner can agree rather than
+   choose without guidance.
 
-Фаза закончена → запись в журнал + коммит.
+Phase complete → log and commit.
 
-## Шаг 5 — фаза 3: брейншторм
+## Step 5 — phase 3: brainstorm
 
-Модель — роль `brainstorm`. Это короткий разговор, а не повторная анкета.
+Use `brainstorm`. This is a brief discussion, not another intake.
+Discuss **only** research choices and intake unknown/delegated decisions.
+Do not reopen settled intake answers.
 
-Обсуждаются **только**:
-- развилки из отчёта об исследовании;
-- места, где в анкете стоит «не знаю» или «решай сам».
+- One choice at a time, with recommendation and brief rationale.
+- Do not show the next until the current choice is settled.
+- Delegation is valid: adopt the recommendation and record `кто: auto` in `decisions.md`.
+- Record owner choices differing from recommendations too, with `кто: owner`,
+  so the rationale remains traceable.
 
-Всё, что анкета уже закрыла, повторно не обсуждается — это прямое требование к
-фазе, а не пожелание.
+Phase complete → log and commit.
 
-Как вести:
-- по одной развилке за раз, с рекомендацией и коротким обоснованием;
-- следующую не показывай, пока не закрыта текущая;
-- «решай сам» — валидный ответ: принимай рекомендацию и запиши решение в
-  `decisions.md` с `кто: auto`;
-- решение владельца, отличное от рекомендации, тоже пишется в `decisions.md`, с
-  `кто: owner` — потом будет видно, почему выбрано именно это.
+## Step 6 — phase 4: product name
 
-Фаза закончена → запись в журнал + коммит.
+Use `brainstorm`; read `<forge_home>/skills/ordo/product-name.md` first.
+Ten minutes: five candidates, availability checks, owner choice.
+Before brainstorming the product is unclear; after documents, working slugs have
+already spread through specs, design references, and tasks.
 
-## Шаг 6 — фаза 4: имя продукта
+Frequent failures:
+- Never assign a name silently; the owner chooses, with another round always offered.
+- Present only checked candidates: `whois`, not merely `dig`, because a registered
+  domain can have no delegation.
+- Record the chosen requirement neutrally with rejected candidates in `decisions.md`;
+  preserve the reason without copying conversational speech.
 
-Модель — роль `brainstorm`. Правила целиком — `<forge_home>/skills/ordo/product-name.md`,
-прочитай файл перед фазой. Это десять минут разговора: пять кандидатов, проверка
-занятости, выбор владельца.
+Already named by the owner in an existing project or intake → skip the phase;
+log the name and its owner-assigned origin.
 
-Фаза стоит здесь не случайно: до брейншторма продукт ещё не понят и кандидаты
-выходят про технологию, а не про суть; после документов спека, эталон и задачи уже
-написаны с рабочим слагом вместо имени.
+Phase complete → log and commit.
 
-Что нарушается чаще всего:
-- **имя не назначается молча** — выбирает владелец, и «давай ещё волну» всегда есть
-  среди вариантов;
-- **кандидат показывается только после проверки занятости** (`whois`, а не один
-  `dig`: домен бывает зарегистрирован и не делегирован), иначе выбранное имя
-  придётся отзывать;
-- решение пишется в `decisions.md` дословно и вместе с отклонёнными кандидатами —
-  вопрос «почему не то, другое» вернётся через месяц.
-
-Продукт уже назван — это продолжение существующего проекта или владелец дал имя в
-анкете → фаза пропускается, в журнал идёт строка с именем и пометкой «назначено
-владельцем».
-
-Фаза закончена → запись в журнал + коммит.
-
-## Шаг 7 — фаза 5: документы и задачи
+## Step 7 — phase 5: documents and tasks
 
 **Preserve requirements through acceptance.** Fill the acceptance coverage table
 in `spec.md` using [requirements.md](references/requirements.md). Compare it with
@@ -302,299 +252,237 @@ Inspect its output and the written artifacts; a named skill or a successful
 conversation is not evidence that the documents were saved. Legacy packages can
 adopt this for the changed scope without rewriting their history.
 
-Модель — роль `spec`. Заполняются шаблоны из `<forge_home>/templates/`; секции
-шаблонов не переименовываются и не выбрасываются.
+Use `spec`. Fill `<forge_home>/templates/` without renaming or discarding sections.
 
-1. **`docs/furca/constitution.md`** — принципы проекта. Сюда обязательно попадают
-   ограничения, вытекшие из секции 0 анкеты: например «есть живые пользователи»
-   → запрет проверок на живой базе и требование обратимых изменений схемы
-   данных; «есть чужой контракт» → запрет его менять.
-2. **`docs/furca/spec.md`** — что строим: сценарии, user stories с приоритетами,
-   критерии готовности, что не делаем. **Есть интерфейс — спека ссылается на
-   экранный эталон (пункт 3) и делит с ним ответственность: что должно быть на
-   экране, говорит эталон; как оно себя ведёт — спека.** Расхождение между ними
-   решает владелец, и решение пишется в `decisions.md`. Без этой границы у
-   продукта появляется два источника истины, и оба неглавные. Если продукт уже работает, спека обязана
-   **отделять существующее поведение от нового**, а список «что нельзя ломать» из
-   анкеты становится частью критериев готовности.
-3. **`docs/furca/design/` — экранный эталон. Обязателен для любого продукта с
-   интерфейсом, и делается до стройки, а не после.** Владелец не может судить по
-   коду, как продукт должен работать, — по картинке может, и решения на ней стоят
-   минуты. После стройки те же решения стоят переделок: на живом проекте ревизия
-   «эталон против продукта» нашла 63 расхождения по 17 модулям, и часть из них —
-   не «недоделано», а «сделано иначе, чем нарисовано».
+1. **`docs/furca/constitution.md`**: project principles, including section 0
+   constraints. Live users imply no live-database checks and reversible schema
+   changes; an external contract must not be changed.
+2. **`docs/furca/spec.md`**: scenarios, prioritized stories, acceptance criteria,
+   exclusions. **For a UI product, link the screen reference (3) and divide
+   authority: the reference defines what appears; the spec defines behavior.**
+   The owner resolves discrepancies through `decisions.md`; avoid two competing
+   truths. For a running product, distinguish existing from new behavior and
+   include intake scenarios that must keep working in acceptance.
+3. **`docs/furca/design/`**: a screen reference, mandatory for every UI product
+   **before building**. Owners can judge pictures rather than code; early
+   decisions take minutes, late ones require rework. A live comparison found
+   63 discrepancies across 17 modules, including differently implemented rather
+   than merely unfinished behavior.
 
-   Что в нём:
-   - `index.html` — карта экранов со ссылками, точка входа для владельца;
-   - по файлу на экран каждого ключевого сценария из спеки;
-   - **состояния**, а не только счастливый вид: пусто, загрузка, ошибка, нет прав;
-   - словарь компонентов: что за кнопка, поле, таблица, карточка — и как они
-     выглядят в разных состояниях.
+   Include:
+   - `index.html`, a linked screen map and owner entry point;
+   - one file per screen in each key spec scenario;
+   - empty, loading, error, and forbidden states, not only happy paths;
+   - a component dictionary showing buttons, inputs, tables, cards, and states.
 
-   Формат — **статический HTML, который открывается в браузере двойным щелчком**:
-   без сборки, без сервера, без логики. Причина выбора: агент не рисует макеты, но
-   размечает экран; владельцу нужно кликнуть и посмотреть, а не читать описание;
-   а разметка потом переиспользуется стройкой и служит эталоном на приёмке.
-   Тексты на экранах — настоящие, а не «Lorem ipsum»: половина решений владельца
-   принимается именно по формулировкам.
+   Use **static HTML opened directly in a browser**: no build, server, or logic.
+   Agents can mark up screens; owners can click and inspect; markup is reusable
+   during building and acceptance. Use real copy, not Lorem ipsum: wording drives
+   many owner decisions.
 
-   **Эталон уже есть у владельца** (макеты, бренд-гайд — секция 0 анкеты) — не
-   рисуй свой: положи ссылку и сведи с ним, как описано ниже в «Эталон пришёл
-   позже».
+   If the owner already has designs or brand guidance (intake 0), do not invent
+   replacements: link and reconcile them under Late design reference below.
+4. **`docs/furca/plan.md`**: stack with linked research rationale, architecture,
+   block/dependency graph, contracts, quality checks, risks, and **Security**.
 
-4. **`docs/furca/plan.md`** — как строим: стек с обоснованием (со ссылкой на
-   находки исследования), архитектура, блоки и граф зависимостей, контракты между
-   блоками, проверки качества, риски, и **раздел «Безопасность»** (ниже).
+   **Design security here, not only in a later audit.** Keep it short and concrete,
+   not a ceremonial STRIDE document:
+   - **Trust boundaries**: untrusted input entering trusted code and data leaving
+     for payments, email, storage, external services, or LLM providers.
+   - **Abuse cases**: valid functions combined into invalid outcomes: duplicate
+     discounts, refund after redemption, another user's object by ID, skipped
+     steps. One per scenario involving money, rights, or personal data.
+   - **Security core**: named modules whose silent failures are expensive:
+     authentication, authorization, calculations, money, data treated as fact.
+     Mark these `hard` (5), test **before code**; exercise other wiring live.
+   - **Security gate**: invoke `admissio` to install AITriage and secret checks
+     alongside project acceptance/CI gates. Details:
+     `admissio/references/security.md`.
+   - **AI layer** (model calls, agents, tools, MCP, RAG): record the deep VIGIL
+     milestone audit need (`haruspex`); deterministic scans miss prompt injection
+     and excessive agent authority. Audits still follow the owner's separate
+     authorization and check-budget policy.
+5. **`docs/furca/blocks/<имя>.md`**: purpose, exact signatures/endpoints/formats,
+   dependencies, acceptance criteria, status, and **Complexity**:
+   `standard` or `hard` with one rationale line. Use `hard` only for domain
+   core (calculations, money, access rights, factual data) or security
+   (authentication, secrets, personal data); otherwise `standard`, including
+   migrations, concurrency, external APIs, architecture. **If uncertain, use hard.**
+   Complexity selects Sonnet for standard and Opus for hard; expensive silent
+   core/security errors warrant it. Standard work escalates to Opus after two
+   acceptance returns.
+6. **`tasks.md`**: `Tnnn`, block, dependencies, `todo`, verifiable description.
+   Include every missing access and unresolved intake item. A database task
+   should require a successful `select 1`, not merely investigating a database.
+   **For staged builds, assign every task a stage** (column `этап`), and use the
+   same stage on block DoD items. A stage delivers an entire working capability,
+   such as calculating a month in-browser, not an API block. A task may not
+   depend on a later stage: such a graph has valid references but an impossible
+   stage goal. Use — for a single-stage build, disabling this check.
 
-   **Безопасность закладывается здесь, а не ловится аудитом потом.** Раздел —
-   короткий и предметный, не формальный STRIDE-документ:
-   - **Границы доверия.** Где недоверенный вход переходит в доверенный код и куда
-     данные уходят наружу (платёж, почта, хранилище, внешний сервис, LLM-провайдер).
-   - **Abuse-кейсы.** Не «что должно работать», а «как корректными функциями
-     получить некорректный результат»: двойная скидка, возврат после списания,
-     чужой объект по подменённому id, обход шага. По одному на каждый сценарий со
-     стоимостью (деньги, права, персональные данные).
-   - **Security-ядро** — модули, где ошибка молчит и дорога (аутентификация,
-     авторизация, расчёты, деньги, данные, которые читают как факт). Эти блоки
-     помечаются `hard` (пункт 5) и покрываются тестами **до кода**, всё остальное —
-     живым прогоном. Границу называем модулями, не «важные части».
-   - **Гейт безопасности** — вызвать скилл `admissio` на этом шаге: он кладёт скан
-     (AITriage + секреты) в набор проверок проекта, и дальше приёмка блока и CI
-     гоняют его как любой гейт. Детали — `admissio/references/security.md`.
-   - **Есть AI-слой** (вызовы модели, агенты, тулзы, MCP, RAG) → отметить, что на
-     вехе обязателен глубокий аудит VIGIL (роль `haruspex`): детерминированный скан
-     инъекцию промпта и избыточные полномочия агента не ловит.
-5. **`docs/furca/blocks/<имя>.md`** — по файлу на блок: назначение, точный
-   контракт (сигнатуры, эндпоинты, форматы), зависимости, критерии готовности
-   блока, статус, **сложность** (раздел `Complexity`: `standard` или `hard` с
-   одной строкой обоснования). `hard` — только если блок касается ядра продукта
-   (расчёты, деньги, права доступа, данные, которые читают как факт) или
-   безопасности (аутентификация, секреты, персональные данные); иначе
-   `standard` — в том числе миграции, конкурентность, внешние API и архитектура.
-   **Спорно, ядро или безопасность это или нет, — пиши `hard`.** Зачем это
-   спрашивается здесь: по пометке стройка выбирает модель блок-агента — Sonnet
-   для `standard`, Opus для `hard`. Ошибка в ядре и в безопасности молчаливая и
-   дорогая, а в остальном громкая и ловится приёмкой; страховка для `standard` —
-   эскалация до Opus после двух возвратов с приёмки.
-6. **`tasks.md`** — граф задач: `Tnnn`, блок, зависимости, статус `todo`,
-   формулировка. Сюда же попадают задачи из анкеты: каждый `❌`-доступ и каждая
-   строка «Осталось выяснить». Задача формулируется проверяемо («поднять базу и
-   получить успешный ответ на `select 1`»), а не «разобраться с базой».
-   **Строишь продукт очередями — проставь этап каждой задаче** (колонка `этап`) и
-   тем же номером помечай пункты Definition of Done в описаниях блоков. Этап — это
-   то, что должно заработать целиком («месяц считается в браузере»), а не «готов
-   блок api». Правило, которое после этого проверяется машинно: задача не может
-   зависеть от задачи более позднего этапа — иначе цель очереди недостижима, и
-   граф при этом остаётся ссылочно целым. На живом прогоне такое ловил человек,
-   державший очереди в голове. Продукт строится за один заход — ставь «—», тогда
-   проверка не применяется.
+   Two details:
+   - A task awaiting an owner answer requires `Qnnn` in `questions.md`, status
+     `open`, with that task in blocked IDs. Mark the task `blocked:Qnnn`, never
+     `todo`, so the dispatcher does not attempt unanswerable work.
+   - Cross-product-block administrative tasks (finish research, obtain access,
+     apply owner answers) use block `chores`. The dispatcher handles these
+     without a block agent or worktree.
+7. **Install quality configs/commands before product code.** Invoke `admissio`
+   for mandatory roles and conditional stack checks. Fill Quality checks in
+   `docs/furca/plan.md` and install formatting, type-aware lint, type checking,
+   tests/coverage floor, dead-code and module-boundary checks, plus CI if present.
+   Derive boundaries from the block graph. Declare the machine-readable report
+   format/path and configure tests to write it now, not after initial blocks
+   were accepted using only exit codes.
 
-   Две тонкости, без которых граф получается неверным:
-   - **Задача, которая не может начаться без ответа владельца, обязана иметь
-     вопрос.** Заведи `Qnnn` в `questions.md` (статус `open`, в «блокирует» — id
-     этой задачи), а самой задаче поставь статус `blocked:Qnnn`, а не `todo`.
-     Иначе стройка возьмёт её в работу и упрётся в то, что решать нечем.
-   - **Служебные задачи, не относящиеся ни к одному блоку продукта** (добрать
-     исследование, выяснить доступ, применить ответ владельца) получают в колонке
-     «блок» значение `chores`. Их делает диспетчер сам, без рабочей копии и без
-     блок-агента.
-7. **Проверки качества — конфигами в репозиторий, до первой строки кода.**
-   Вызови скилл `admissio`: он даёт шесть обязательных ролей проверок
-   и ситуативные с условиями включения по стеку. Заполни раздел «Проверки
-   качества» в `docs/furca/plan.md` и **поставь сами конфиги и команды** —
-   формат, линт с типами, проверка типов, тесты с порогом покрытия, мёртвый код,
-   границы модулей — плюс прогон в CI, если он у проекта есть. Границы берутся из
-   графа блоков, а не придумываются заново. **Объяви там же формат машинного
-   отчёта прогона и путь к нему** и включи его запись в саму команду тестов: по
-   этому отчёту приёмка блока сверяет состав прогона, а дописать его в команду
-   потом означает, что первые блоки принимались по коду возврата.
-   **Заведи единую команду прогона — исполняемый `scripts/check` в репозитории.**
-   Она выбирает объявленный профиль и пишет машинный отчёт с профилем и составом.
-   По умолчанию — ограниченный набор для изменения/интеграции. Полный набор
-   integration/coverage/мутаций доступен только явно (`--full`) по отдельному
-   запросу владельца; не привязывается к каждому push, hook или расписанию.
-   Точка входа одна, составы разные по цели; команда лежит в репозитории, а не в README:
-   описанная прозой, живёт ровно до первого читателя, который прочитал невнимательно.
-   Проект на Windows добавляет рядом `scripts/check.ps1` — важна объявленность
-   точки входа, а не имя оболочки.
+   Create one executable repository entry point, **`scripts/check`**, choosing
+   declared profiles and writing a machine report with profile and composition.
+   Default to bounded change/integration checks. Full integration/coverage/mutation
+   runs require explicit `--full` and a separate owner request; never every push,
+   hook, or schedule. One entry point, distinct scopes; prose in README is not
+   executable enforcement. Windows adds `scripts/check.ps1`.
 
-   **Pre-push использует дешёвый профиль или готовое доказательство нужной ревизии.**
-   Полный аудит и мутации в hook запрещены. Хук кладётся в
-   `.githooks/pre-push`. Вместе с ним admissio создаёт контракт
-   `.furca/worktree-setup.json`; до dispatch helper
-   `python3 <forge_home>/skills/fabrica/worktree-readiness.py <копия>` выполняет
-   locked setup, реально запускает bounded check и проверяет local hooksPath.
-   Активация `.githooks` независима от prepare/ignoreScripts; чужой hooksPath
-   сохраняется и даёт non-ready до явной композиции. Формат и receipt —
-   `<forge_home>/skills/fabrica/references/worktree-readiness.md`. **Хук обязан падать, когда
-   инструмента нет**, а не пропускать проверку: молча пропущенный гейт не
-   отличается от пройденного.
+   **Pre-push uses cheap checks or existing evidence for the right revision.**
+   No full audits or mutations in hooks. Install `.githooks/pre-push` and
+   `.furca/worktree-setup.json`. Before dispatch,
+   `python3 <forge_home>/skills/fabrica/worktree-readiness.py <копия>` executes
+   locked setup, a real bounded check, and local hooksPath verification.
+   Activation is independent of prepare/ignoreScripts; preserve foreign
+   hooksPath and remain non-ready until explicit composition. Contract/receipt:
+   `<forge_home>/skills/fabrica/references/worktree-readiness.md`.
+   Missing tools must **fail**, never silently skip the gate.
 
-   Минимальный шаблон — `templates/pre-push-bounded.sh`: проверяет только исходящий
-   diff и секреты, не выдаёт это за тесты продукта. Если проекту нужен иной
-   дешёвый профиль/проверка готового evidence, это объявляется явно; существующие
-   guards production и внешних отправок сохраняются.
+   Minimal template: `templates/pre-push-bounded.sh`, checking outgoing diff
+   and secrets only, not claiming product tests. Explicitly declare alternative
+   cheap profiles/evidence checks. Preserve production and external-send guards.
 
-   **Объяви бюджет и три уровня проверок**: изменённый путь/ближайший отказ,
-   ограниченная интеграция, отдельный тяжёлый прогон. Обычный CI — PR в default
-   branch и push только в default branch, без дубликата на все feat/* ветки;
-   concurrency отменяет устаревшую проверку, каждая job имеет измеренный timeout.
-   Документация не запускает тесты базы; функциональный контент не исключается
-   по расширению. Фильтры не оставляют required checks в pending. Суммируются
-   минуты всех jobs, не только wall time. Канон — dotfiles/docs/checks-policy.md.
+   **Declare budget and three check levels**: changed path/nearest failure,
+   bounded integration, separately requested heavy run. Ordinary CI uses PRs to
+   default and pushes to default only, not duplicate feat/* push checks.
+   Concurrency cancels superseded checks; every job has a measured timeout.
+   Documentation does not trigger database tests; functional content is not
+   excluded by extension. Filters must not strand required checks in pending.
+   Budget total job minutes, not only wall time:
+   dotfiles/docs/checks-policy.md.
 
-   Почему здесь, а не в стройке: сейчас нарушений ноль и включение стоит строку
-   в конфиге; на готовой базе то же включение стоит разбор сотен нарушений и
-   обычно заканчивается отключением правила. И отдельно про гейт: если команду и
-   хук не завести до первых блоков, у построенного проекта не остаётся ничего,
-   что может покраснеть, — приёмка гоняет проверки руками, а как только стройка
-   кончилась, гейт исчезает вместе с ней. Вдобавок блок-агенты работают
-   параллельно и договориться о стиле между копиями не могут — общий конфиг
-   должен существовать до того, как они начнут.
-8. **`CHANGELOG.md`** — заголовок и запись о подготовке пакета.
+   Installing before code costs one config line instead of hundreds of existing
+   violations and a disabled rule. Without the entry point and hook before the
+   first blocks, the gate vanishes when manual acceptance ends. Shared style
+   config must also exist before parallel agents start.
+8. **`CHANGELOG.md`**: heading and preparation-package entry.
 
-**Проверка целостности — обязательная, до коммита.** Запусти
+**Mandatory integrity check before committing:**
 
 ```
 bash <forge_home>/test/state-format.test.sh <путь к проекту>
 ```
 
-Ожидание — `PASS`. Проверка ловит именно те ошибки, которые молча ломают стройку:
-ссылку на несуществующую задачу в зависимостях, `blocked:` на несуществующий
-вопрос, ссылку на несуществующее решение. Красный результат правится здесь, а не
-«потом»: диспетчер на висячей зависимости будет ждать вечно.
+Expect `PASS`. This catches silent build-breaking references: nonexistent task
+dependencies, `blocked:` questions, and decisions. Fix here, not later; a
+dispatcher can wait forever on a dangling dependency.
 
-Фаза закончена → запись в журнал + коммит.
+Phase complete → log and commit.
 
-## Шаг 8 — репозиторий и задачи в Issues
+## Step 8 — repository and Issues
 
-Делается после документов и **только с подтверждения владельца** — это первое
-действие, которое видно снаружи.
+After documents, **only with owner confirmation**: the first externally visible action.
 
-0. Если смоук `gh auth status` на шаге 3 был красным — этот шаг не выполняется
-   вообще. Вместо него в `tasks.md` заводится задача «получить доступ к GitHub и
-   зеркалировать задачи», и владельцу об этом говорится прямо. Пытаться создать
-   репозиторий без авторизации бессмысленно.
-1. Если репозитория на GitHub ещё нет — `gh repo create` **приватным**, спросив
-   владельца про имя и владельца репозитория (личный аккаунт или организация).
-   Сразу после создания — `git push -u` текущей ветки: пакет документов должен
-   быть доступен владельцу с телефона, а не только на этой машине.
-2. Если репозиторий уже есть — сверь `remote.origin.url` с репозиторием продукта.
-   Remote определяет продукт, а не обязательно его трекер. Применяй единый контракт
-   `<forge_home>/templates/state/tracker-routing.md`: согласованные repository,
-   tracker и project_label хранятся в `.furca/tracker.json` проекта. PUBLIC →
-   согласованный приватный backlog + `project:<имя>`; PRIVATE → собственный repo.
-   UNKNOWN/недоступная visibility — остановить операции с трекером без fallback.
-3. Перед созданием прочитай существующие задачи именно этого проекта:
+0. Failed step 3 `gh auth status` → skip this entire step. Add a task to obtain
+   GitHub access and mirror tasks; tell the owner. Creating without authorization is pointless.
+1. No GitHub repository: `gh repo create` **private**, after asking owner/name
+   (personal account or organization). Immediately `git push -u` the current
+   branch so the owner can read documents from a phone.
+2. Existing repository: reconcile `remote.origin.url` with the product.
+   The remote identifies the product, not necessarily its tracker. Follow
+   `<forge_home>/templates/state/tracker-routing.md`; agreed repository, tracker,
+   and project_label live in `.furca/tracker.json`.
+   PUBLIC → agreed private backlog + `project:<имя>`; PRIVATE → own repository.
+   UNKNOWN/unavailable visibility stops tracker operations without fallback.
+3. Read existing scoped tasks first:
    `python3 <forge_home>/templates/state/tracker.py <путь к проекту> list`.
-   Сравнивай точный префикс `Tnnn:` в scoped-результате, не подстроку и не
-   задачи другого проекта в общем backlog.
-4. Создай задачу на каждую отсутствующую через
-   `python3 <forge_home>/templates/state/tracker.py <путь к проекту> create --title "Tnnn: <формулировка>" --body-file <файл>`:
-   helper явно передаёт tracker и project-label; заголовок `Tnnn: <формулировка>`, в
-   теле — блок, зависимости и ссылка на файл блока. Формулировки и тон — по
-   `<forge_home>/templates/issue-style.md`: трекер проекта читают не только
-   владелец, и в него не уходят цитаты из переписки, имена личной
-   инфраструктуры и персональные данные. Уже существующие пропусти и скажи,
-   какие именно пропустил.
-5. В колонку `issue` строки `Tnnn` пишется номер **её собственной** задачи, а не
-   соседней: возьми его из ответа `gh` на создание именно этой задачи или найди
-   по заголовку `Tnnn:` — `tracker.py <путь к проекту> list`, id
-   сравнивай целым словом. Брать номер по порядку «предыдущий плюс один» или из
-   строки, от которой задача зависит, нельзя: на живом проекте так 45 строк из 69
-   получили номер задачи-зависимости, а диспетчер потом закрывал чужие issue
-   (#166). После записи **обязательно выполни автоматическую сверку**:
+   Match exact `Tnnn:` prefixes, not substrings or another backlog project's tasks.
+4. Create each missing task with
+   `python3 <forge_home>/templates/state/tracker.py <путь к проекту> create --title "Tnnn: <формулировка>" --body-file <файл>`.
+   The helper explicitly scopes tracker/label. Title `Tnnn: <формулировка>`;
+   body includes block, dependencies, block-file link. Follow
+   `<forge_home>/templates/issue-style.md`: no conversational quotes, private
+   infrastructure names, or personal data. Skip existing tasks and identify them.
+5. Store each `Tnnn` row's **own** issue number in `issue`: use that creation
+   response or exact-title lookup through `tracker.py <путь к проекту> list`.
+   Never infer previous-plus-one or copy a dependency's number. A live project
+   mislinked 45 of 69 rows this way, causing the dispatcher to close other tasks
+   (#166). **Automatically verify after writing**:
 
    ```bash
    python3 <forge_home>/templates/state/check-tracker-issues.py <путь к проекту> --repo <owner/tracker>
    ```
 
-   `--repo` — фактический согласованный трекер, включая отдельный приватный
-   backlog для публичного проекта. Успех — код 0 и `status: verified`.
-   Проверка read-only: заголовок собственной issue должен начинаться с `Tnnn:`,
-   совпадение должно быть единственным, а номер в графе — совпадать с ним.
-   Чужой номер, отсутствие ссылки/совпадения, неоднозначность или недоступность
-   трекера дают код 1 и `status: unconfirmed`. Не считать зеркалирование
-   завершённым и не закрывать issue по неподтверждённой ссылке; исправить только
-   доказанную привязку и повторить сверку. Не выводить номера из зависимостей.
-6. Повторный запуск этого шага не должен создавать дубликаты — это его главное
-   требование.
+   `--repo` is the actual agreed tracker, including a public project's private
+   backlog. Success: exit 0 and `status: verified`. Read-only verification
+   requires one uniquely matching own-issue title starting `Tnnn:` and the same
+   number in the graph. Wrong/missing/ambiguous links or inaccessible tracker:
+   exit 1, `status: unconfirmed`. Do not claim mirrored completion or close
+   unconfirmed links. Fix only proven bindings and rerun; never infer from dependencies.
+6. Reruns must not create duplicates: this is the step's primary requirement.
 
-Запись в журнал + коммит.
+Log and commit.
 
-## Шаг 9 — гейт
+## Step 9 — approval gate
 
-Проверь перед тем, как отдавать пакет владельцу:
+Before handing the package to the owner, verify:
 
-- все файлы из шагов 1 и 7 существуют и заполнены (пустых шаблонных секций не
-  осталось);
-- `bash <forge_home>/test/state-format.test.sh <путь к проекту>` → `PASS`;
-- `bash <forge_home>/test/package.test.sh <путь к проекту>` → `PASS`. Это сверка
-  документов между собой: история `must` без блока, блок мимо плана, пустой
-  контракт, незаполненная секция. Все четыре случая тихие — пакет выглядит целым,
-  а строить по нему нечего. Раньше требование «пустых шаблонных секций не
-  осталось» стояло в этом же списке, но проверялось глазами того, кто их и
-  заполнял;
-- секретов в git нет. Запусти
-  `git -C <проект> log -p | grep -iE 'token|password|secret'` и **просмотри
-  каждое совпадение**: имя переменной (`HR_API_TOKEN`) — допустимо, строка,
-  похожая на само значение ключа, — нет. Пустой вывод тоже нормальный результат.
-  Плюс `git -C <проект> ls-files` не должен содержать `.env`;
-- в отчёте об исследовании есть хотя бы одна развилка, и все они закрыты либо
-  ответом владельца, либо решением в `decisions.md`;
-- **имя продукта выбрано владельцем и записано в `decisions.md`** — либо в журнале
-  есть строка о том, что фаза пропущена, потому что имя уже было. Пакет, где
-  продукт всё ещё зовётся рабочим слагом, на гейт не выносится: имя разойдётся по
-  репозиторию и ссылкам раньше, чем владелец его увидит;
-- **у продукта с интерфейсом есть экранный эталон, и он открывается.** Проверь
-  запуском, а не наличием папки: открой `docs/furca/design/index.html` и пройди по
-  ссылкам. Битая ссылка или пустой экран означают, что владельцу нечего смотреть,
-  а гейт держится ровно на этом.
+- All step 1/7 files exist and are filled; no empty template sections.
+- `bash <forge_home>/test/state-format.test.sh <путь к проекту>` → `PASS`.
+- `bash <forge_home>/test/package.test.sh <путь к проекту>` → `PASS`: document
+  reconciliation catches must-stories without blocks, blocks outside the plan,
+  empty contracts, and unfilled sections. The package can look complete yet be
+  unbuildable; manual review by its author previously missed this.
+- No git secrets. Run `git -C <проект> log -p | grep -iE 'token|password|secret'`
+  and inspect every match: variable names (`HR_API_TOKEN`) are fine, values
+  resembling keys are not. Empty output is valid. Also ensure
+  `git -C <проект> ls-files` excludes `.env`.
+- Research has at least one choice, all settled by the owner or `decisions.md`.
+- **The owner selected the product name and it is in `decisions.md`**, or the
+  log says naming was skipped because it already existed. Do not present a
+  package still carrying a working slug before it spreads into links/repositories.
+- **A UI product has an opening, navigable screen reference.** Actually open
+  `docs/furca/design/index.html` and follow links. Empty/broken screens mean
+  the owner has nothing to review, undermining this gate.
 
-Что-то из этого не выполняется — не отдавай пакет, доделай. «Похоже, готово» —
-не результат проверки.
+Complete missing items before handoff; an impression of readiness is not verification.
 
-Затем скажи владельцу человеческим языком, без имён скиллов и внутренних
-терминов: пакет готов, что в нём, где читать, что решено без него (ссылка на
-журнал решений), какие вопросы остались открытыми — и что дальше нужно его «ок»,
-после которого запускается стройка. Это единственная жёсткая остановка: сам
-стройку не начинай, даже если владелец кажется довольным.
+Explain in ordinary owner language: package ready, contents, reading locations,
+autonomous decisions (decision-log link), open questions, and the approval needed
+before building. This is the hard stop: do not start building because the owner
+merely seems pleased.
 
-Если владелец говорит «ок» **в этом же разговоре** — запиши это в журнал строкой
+Approval **in this conversation** → log the existing compatibility marker
 `YYYY-MM-DD HH:MM [setup] Владелец утвердил пакет документов, стройка разрешена`
-и закоммить. Утверждение, оставшееся только в переписке, для следующей сессии не
-существует, и она спросит второй раз.
+and commit. Approval left only in correspondence is invisible to the next
+session, which would ask again.
 
-## Эталон пришёл позже
+## Late design reference
 
-Так бывает и это нормально: владелец нарисовал интерфейс, когда часть продукта уже
-построена. Плохо не это, а слияние «наполовину» — когда эталон появляется, а спека,
-план и граф остаются прежними. На живом проекте это дало три источника истины
-(эталон, документы, трекер), ни одного главного, и две трети открытых задач,
-порождённых самим разрывом.
+A reference can arrive after building began. The problem is partial reconciliation
+leaving spec, plan, and graph unchanged: one live project had three competing
+truths and two-thirds of open tasks caused by the gap.
 
-Порядок слияния — целиком, а не «заведём блок и посмотрим»:
+Reconcile the whole package before resuming:
 
-1. **Карта соответствия.** Таблица «модуль эталона → блок → задачи» в
-   `docs/furca/design/map.md`. Строится по всем модулям эталона, а не по тем, под
-   которые легко нашёлся блок.
-2. **Модули без блока — назвать вслух.** На живом проекте таких оказалось четыре:
-   стройка их не видела вовсе, потому что в плане их не было. Каждый — либо новый
-   блок в `plan.md` с задачами в графе, либо явное решение «не делаем» в
-   `decisions.md`. Молча оставлять нельзя.
-3. **Спека догоняет эталон.** Раздел про интерфейс, ссылка на эталон и граница
-   ответственности между ними (см. шаг 7, пункт 2). Спека, описывающая продукт без
-   его экранов, отправит приёмку сверяться не с тем.
-4. **DoD построенных блоков дополняется визуальными пунктами**, и по ним
-   проводится ревизия «эталон против продукта» — расхождения становятся задачами в
-   графе, а не строками в трекере мимо него.
-5. **Всё это одним заходом и до того, как стройка продолжится.** Продолжать
-   стройку с половинчатым слиянием — значит строить по документам, которые уже
-   расходятся с эталоном.
+1. **Mapping:** every reference module → block → tasks in
+   `docs/furca/design/map.md`, not only easy matches.
+2. **Name unmapped modules.** Four were invisible to a live build because the
+   plan omitted them. Add each as a block/tasks in `plan.md`, or an explicit
+   exclusion in `decisions.md`; never silently omit it.
+3. **Update the spec**: UI section, reference link, authority split (step 7.2).
+   A spec without screens makes acceptance compare against the wrong product.
+4. Add visual DoD items to built blocks; compare reference with product and put
+   discrepancies into graph tasks, not tracker-only items.
+5. Do all this in one pass **before resuming the build**; partial reconciliation
+   means building against documents already inconsistent with the reference.
 
-## Если сессия упала
+## Session failure
 
-Ничего не потеряно: всё, что сделано, лежит в файлах проекта и в коммитах.
-Повторный запуск этой же команды в том же каталоге продолжит с первой
-незавершённой фазы (см. шаг 2). Начинать заново не нужно и нельзя — это стоило бы
-владельцу второго прохода по анкете.
+Completed work is in project files and commits. Rerun in the same directory to
+resume at the first unfinished phase (step 2). Never restart and make the owner
+repeat the intake.

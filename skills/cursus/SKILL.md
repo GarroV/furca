@@ -1,401 +1,310 @@
 ---
 name: cursus
-description: Показывает сводку о ходе автономной стройки FURCA-проекта в текущем репозитории — задачи по статусам, активные блоки, открытые вопросы владельцу, решения, принятые автономно, и последние события журнала стройки. Триггеры (RU): "статус стройки", "что происходит с проектом", "как дела со стройкой", "покажи статус форджа". Триггеры (EN): "forge status", "project status", "build status", "what's happening with the project". Read-only: скилл только читает файлы состояния, ничего не меняет, не коммитит и не запускает стройку.
+description: Shows the current repository's autonomous FURCA build status — task counts by status, active blocks, open owner questions, autonomous decisions, and recent build-log events. Invocation aliases (RU) "статус стройки", "что происходит с проектом", "как дела со стройкой", "покажи статус форджа". Invocation aliases (EN) "forge status", "project status", "build status", "what's happening with the project". Read-only; reads state files, changes nothing, makes no commits, and does not start a build.
 ---
 
 # cursus
 
-Сводка по текущему ходу автономной стройки FURCA-проекта: сколько задач в каком
-статусе, какие блоки сейчас в работе, какие вопросы ждут владельца, какие
-решения система приняла сама, и что логично сделать дальше. Источник истины —
-markdown-файлы состояния в репозитории проекта (state-first): их и нужно
-прочитать и осмыслить, а не гадать по кодовой базе.
+Summarize the current autonomous FURCA build: tasks by status, active blocks,
+questions awaiting the owner, autonomous decisions, and the logical next step.
+The source of truth is the project's Markdown state files (state-first).
+Read and interpret them rather than guessing from the codebase.
 
-## Важно: только чтение
+## Read-only boundary
 
-Этот скилл **read-only**. Он не пишет и не редактирует ни один файл проекта, не
-делает `git commit`/`git push`, не запускает блок-агентов и не продолжает стройку.
-Единственное действие — прочитать файлы состояния (инструментами чтения файлов и
-директорий) и вывести сводку в чате. Если по ходу возникает соблазн что-то
-«поправить» или доделать — не делай этого, это не задача этой команды.
+This skill is **read-only**. It writes or edits no project file, does not
+`git commit`/`git push`, launch block agents, or resume the build. Read state
+with file/directory tools and show a chat summary. Do not fix or finish anything
+encountered along the way; that belongs to another command.
 
-## Шаг 1 — это FURCA-проект?
+## Step 1 — is this a FURCA project?
 
-Посмотри содержимое текущей рабочей директории. Признак FURCA-проекта — наличие
-подкаталога `docs/furca/`.
-
-Если `docs/furca/` не существует — это не FURCA-проект. Выведи ровно одно
-сообщение:
+Inspect the working directory for `docs/furca/`.
+If absent, show exactly one message in the configured owner language:
 
 ```
-Это не FURCA-проект: в текущей директории нет docs/furca/.
+This is not a FURCA project: the current directory has no docs/furca/.
 ```
 
-и остановись. Не пытайся читать `tasks.md`, `progress.md` или что-либо ещё —
-если `docs/furca/` нет, дальше нечего парсить.
+Then stop. Do not read `tasks.md`, `progress.md`, or anything else;
+without `docs/furca/` there is nothing further to parse.
 
-## Шаг 2 — конфиг (необязателен, ни на что не блокирует)
+## Step 2 — optional configuration, never blocking
 
-Это лёгкое обогащение сводки, а не предпосылка для неё — если что-то из этого шага
-не найдётся, просто пропускай соответствующую часть и переходи к шагу 3.
+This only enriches the summary. If anything is missing, skip that information
+and continue to step 3.
 
-1. Проверь `~/.claude/furca/profile.md`.
-   - Файл есть → прочитай его YAML-шапку, возьми значение `forge_home`.
-   - Файла нет → выведи один раз строку `Профиль FURCA не найден — работаю на
-     дефолтах системы.` и воспользуйся фолбэком вместо `forge_home`: каталог
-     этого скилла лежит внутри репозитория системы по пути
-     `<forge_home>/skills/cursus/`, значит `config.defaults.md` находится
-     ровно на два уровня выше **каталога скилла** (не выше самого файла
-     SKILL.md). Каталог скилла обычно известен из контекста его запуска
-     (например, строка «Base directory for this skill: ...», которую сообщает
-     харнесс при загрузке скилла): если он равен `.../skills/cursus`, то
-     искать нужно `.../config.defaults.md`. Если и так найти не удалось —
-     просто продолжай без значений из шага 2, они опциональны.
-2. Если путь к `config.defaults.md` известен (из `forge_home` или из фолбэка
-   выше) и файл существует — прочитай его YAML-шапку. Тебе нужны только
-   `converge_limit` и `telegram`.
-3. Если те же ключи (`converge_limit`, `telegram`) заданы и в шапке самого
-   `profile.md` — они переопределяют значения из `config.defaults.md` (профиль
-   всегда главнее дефолтов).
+1. Check `~/.claude/furca/profile.md`.
+   - Present: read YAML frontmatter and `forge_home`.
+   - Missing: say once that the FURCA profile was not found and system defaults
+     are being used. Locate defaults from the skill directory instead:
+     `<forge_home>/skills/cursus/` is two levels below `config.defaults.md`
+     (**the directory**, not the SKILL.md file). The launch context usually
+     supplies the base directory, for example `.../skills/cursus`, hence
+     `.../config.defaults.md`. If still unresolved, continue without optional settings.
+2. If the defaults path is known and exists, read its YAML frontmatter:
+   `converge_limit`, `telegram`, and `language`.
+3. Profile values override defaults. Owner output uses arbitrary `language`
+   with English fallback.
 
-Результат шага 2 — это просто два опциональных значения (`converge_limit`,
-`telegram`), которые пригодятся в шаге 8. Ничего страшного, если они останутся
-неизвестны.
+The optional `converge_limit` and `telegram` values enrich step 8; unknown is fine.
 
-## Шаг 3 — прочитать файлы состояния проекта
+## Step 3 — read project state files
 
-Раскладка (см. `docs/furca/` — она уже подтверждена наличием на шаге 1):
+After confirming `docs/furca/` in step 1, read all four:
 
-- `tasks.md` — в корне проекта.
-- `progress.md` — в корне проекта.
-- `docs/furca/questions.md` — вопросы владельцу.
-- `docs/furca/decisions.md` — решения по ходу стройки.
+- `tasks.md` at project root.
+- `progress.md` at project root.
+- `docs/furca/questions.md`.
+- `docs/furca/decisions.md`.
 
-Попробуй прочитать все четыре. Если `docs/furca/` есть, а какого-то из этих
-файлов нет — не пытайся угадывать его содержимое. Вместо этого в финальной
-сводке (шаг 10) замени соответствующий блок ровно одной строкой «файл
-`<имя>` отсутствует» и продолжай с тем, что есть; остальные блоки строй
-нормально. Конкретно, какой файл — на какой блок влияет:
+If a file is missing, do not invent contents. In the final summary replace its
+section with one missing-file line (`<имя>`) and continue normally elsewhere:
 
-- `tasks.md` отсутствует → блоки «Задачи» и «Активные блоки» (шаги 4–5)
-  заменяются **одной общей** строкой «файл `tasks.md` отсутствует» (не по строке
-  на каждый из двух блоков); «Следующий шаг» (шаг 9) в этом случае тоже
-  фиксированный — см. правило в начале шага 9.
-- `progress.md` отсутствует → блок «Последние события журнала» (шаг 8)
-  заменяется строкой «файл `progress.md` отсутствует»; строку про попытки
-  сверки со спекой в этом случае просто не показывай.
-- `questions.md` отсутствует → блок «Открытые вопросы владельцу» (шаг 6)
-  заменяется строкой «файл `questions.md` отсутствует»; в шаге 9 правило про
-  открытый вопрос считается несработавшим (нет данных — значит, для целей
-  «следующего шага» открытого вопроса не нашлось).
-- `decisions.md` отсутствует → блок «Решения, принятые без тебя» (шаг 7)
-  заменяется строкой «файл `decisions.md` отсутствует».
+- Missing `tasks.md`: one shared missing-file line replaces Tasks and Active
+  blocks (steps 4–5), not one per section. Next step is fixed by step 9.
+- Missing `progress.md`: replace Recent events; omit convergence-attempt count.
+- Missing `questions.md`: replace Open owner questions; step 9's open-question
+  rule does not trigger because no question data was found.
+- Missing `decisions.md`: replace Decisions made without you.
 
-При разборе таблиц (`tasks.md`, `questions.md`, `decisions.md`) игнорируй:
-- строку-разделитель `|---|---|...|`;
-- закомментированные строки-примеры внутри `<!-- ... -->` (это шаблонная
-  подсказка, а не реальные данные — грамматически они всё равно начинаются с
-  `<!--`, а не с `|`).
+When parsing tables, ignore separator rows `|---|---|...|` and commented examples
+inside `<!-- ... -->`. Those are instructions, not records; they begin with
+`<!--`, not `|`.
 
-Учитывай только строки вида `| Tnnn | ... |` (для `tasks.md`), `| Qnnn | ... |`
-(для `questions.md`) или `| D-<32 hex> | ... |` / прежний `| Dnnn | ... |` (для `decisions.md`).
+Only count `| Tnnn | ... |` tasks, `| Qnnn | ... |` questions, and
+`| D-<32 hex> | ... |` or legacy `| Dnnn | ... |` decisions.
 
-## Шаг 4 — задачи по статусам
+## Step 4 — tasks by status
 
-Если `tasks.md` отсутствует — пропусти подсчёт, но не сам раздел: в сводке его
-место занимает строка про отсутствующий файл (см. шаг 3). Молча пропадать
-раздел не должен.
+If tasks are missing, do not silently drop the section; use step 3's shared line.
+Otherwise count every contract status: `todo`, `in_progress`, `done`, `failed`,
+`cancelled`, `blocked:Qnnn`, plus the total. Group all `blocked:Qnnn` under
+blocked for counting; question IDs matter in the questions section.
 
-Пройди по строкам `tasks.md` и посчитай задачи по каждому статусу из контракта:
-`todo`, `in_progress`, `done`, `failed`, `cancelled`, `blocked:Qnnn` (все
-`blocked:Qnnn` считаются одной категорией «blocked» — конкретный номер вопроса не
-важен для счётчика, он важен для раздела вопросов ниже). Посчитай также общее
-число задач. **`cancelled` — это снятая решением задача**, и она не провал: в
-провалы её не записывай и владельцу как повод разбираться не показывай. В
-сделанные тоже нельзя — работа не делалась, и читатель решит, что поведение в
-продукте есть.
+**`cancelled` means removed by decision**, not failed: do not present it as a
+failure requiring owner investigation. Do not count it as done either; the work
+was not performed and the behavior need not exist in the product.
 
-## Шаг 5 — активные блоки
+## Step 5 — active blocks
 
-Если `tasks.md` отсутствует — пропусти подсчёт, но не сам раздел: в сводке его
-место занимает строка про отсутствующий файл (см. шаг 3). Молча пропадать
-раздел не должен.
+For missing tasks use step 3's line, not silent omission.
+A block (task block column) is active if **at least one** task is
+`in_progress`, `blocked:Qnnn`, or `failed`: work is happening or needs attention.
+`cancelled` does not activate a block. Blocks containing only `todo` (not started)
+or `done` (finished) are not active.
 
-«Активный блок» — это блок (значение колонки «блок» в `tasks.md`), в котором
-**хотя бы одна** задача сейчас в статусе `in_progress`, `blocked:Qnnn` или
-`failed` (снятые решением `cancelled` блок активным не делают) — то есть блок либо в работе прямо сейчас, либо стоит и требует
-внимания. Блок, где все задачи только `todo` (ещё не начат) или только `done`
-(уже закончен), в активные не входит.
+List each active block's activating tasks by id and status, so the owner sees
+what is happening, not merely that something is happening.
 
-Для каждого активного блока перечисли, какие именно задачи держат его активным
-(id + статус), чтобы было понятно, что происходит, а не только что «что-то
-происходит».
+## Step 6 — open owner questions, in full
 
-## Шаг 6 — открытые вопросы владельцу, полным текстом
+For a missing questions file use step 3's line.
+Select all `open` rows; show id, **full question text** without shortening or
+paraphrase, and the blocked task IDs, or — if none are specified.
+If the table is empty or contains only `answered`/`auto`, say there are no open questions.
 
-Если `questions.md` отсутствует — пропусти разбор, но не сам раздел: в сводке
-его место занимает строка про отсутствующий файл (см. шаг 3).
+## Step 7 — decisions made without you
 
-Возьми из `questions.md` все строки со статусом `open`. Для каждой выведи id,
-**полный текст** колонки «вопрос» (не сокращай и не пересказывай) и что она
-блокирует (колонка «блокирует» — id задач, или «—», если ничего явно не
-указано).
+For a missing decisions file use step 3's line.
+After time away, the owner first needs to know what the system decided autonomously.
+Select rows whose actor column is `auto`, not `owner`: owner decisions are not news.
+Show the **last 3** in file order; state files are appended, so these are newest.
+For each, show id, decision, and rationale. Contract wording is already concise:
+neither shorten it nor expand it to three times its length.
+If no auto rows exist, say no autonomous decisions were made.
 
-Если открытых вопросов нет (есть только `answered`/`auto` или таблица пуста) —
-одна строка: «Открытых вопросов нет.»
+## Step 8 — recent log events
 
-## Шаг 7 — решения, принятые без тебя
+For a missing log use step 3's line.
+Skip headings and HTML comments; show the last **5** data lines, or all if fewer.
+Show entire lines unchanged: `YYYY-MM-DD HH:MM [роль] событие` is already human
+text; do not further parse or shorten it.
 
-Если `decisions.md` отсутствует — пропусти разбор, но не сам раздел: в сводке
-его место занимает строка про отсутствующий файл (см. шаг 3).
+Separately count `[converge]` entries across **all of `progress.md`**, not only
+the five displayed lines. Older attempts may have fallen outside that window.
+If count is positive, show the count and, when step 2 found `converge_limit`,
+its denominator (for example 1 of 3). Without a known limit show only the count.
+For zero attempts, omit the line.
 
-Владелец периодически отходит от компьютера, пока система строит автономно; то,
-что она успела решить сама без него — первое, что он хочет увидеть, вернувшись.
+## Step 9 — next step
 
-Возьми из `decisions.md` строки, где колонка «кто» равна `auto` (строки с
-`owner` сюда не идут — это решения самого владельца, ему не нужно рассказывать
-о них как о новости). Из отобранных `auto`-строк возьми **последние 3** в
-порядке следования файла (`decisions.md` — как и остальные state-файлы,
-пополняется по ходу стройки, поэтому последние строки — самые свежие решения).
-Для каждой коротко выведи id, «решение» и «почему» (сокращать формулировки не
-нужно — они уже короткие по контракту, но и пересказывать в 3 раза длиннее
-тоже не нужно).
+If tasks are missing, always say build state was not found and planning may not
+have completed. Do not evaluate other next-step rules.
 
-Если `auto`-строк нет вовсе — одна строка: «Автономных решений не было.»
+Otherwise use the **first** matching rule 1–3 (missing questions makes rule 1 false):
 
-## Шаг 8 — последние события журнала
+1. **An open question exists**: await the owner's answer, naming its id.
+   If independent `in_progress` tasks exist, say they continue in parallel:
+   a question blocks only dependent tasks, not the whole build.
+2. **Otherwise a task is `failed`**: investigate its cause before the block can
+   proceed; name the task and block.
+3. **Otherwise a task is `in_progress`**: it continues; name task and block,
+   and say no explicit owner decision is needed now.
 
-Если `progress.md` отсутствует — пропусти разбор, но не сам раздел: в сводке его
-место занимает строка про отсутствующий файл (см. шаг 3).
+**Always evaluate rule 4**, even if 1–3 matched. Find `todo` tasks whose **every**
+dependency ID is `done` (or dependency column is empty/—). Those are ready now.
+Any dependency in another status, including `todo`, `in_progress`, or especially
+`failed`, means not ready.
 
-Возьми строки данных `progress.md` (пропуская HTML-комментарии и заголовок) и
-выведи последние **5** — если их меньше пяти, выведи все, какие есть. Строки
-показывай как есть, целиком (формат `YYYY-MM-DD HH:MM [роль] событие` — это уже
-готовый человеческий текст, его не нужно ни парсить дальше, ни сокращать).
+- If 1–3 did not match, a ready task becomes the main next-step sentence:
+  ready to start: <id> (<блок>).
+- If 1–3 matched and an independent ready task exists, add a separate sentence:
+  independently, task <id> (<блок>) is ready because its dependencies are complete.
 
-Отдельно посчитай, сколько строк с ролью `[converge]` (проверки соответствия
-спеке) есть **во всём `progress.md`** — по всему файлу целиком, а не только
-среди последних 5 показанных строк выше (эти множества могут не совпадать: в
-файле может быть больше 5 записей, и старые попытки converge из «последних 5»
-выпадут, но в счётчик должны попасть все). Если таких строк больше нуля,
-добавь отдельную короткую строку: сколько таких попыток было, и если
-`converge_limit` известен из шага 2 — из какого лимита («попыток сверки со
-спекой в журнале: 1 из 3»). Если `converge_limit` неизвестен — просто число
-попыток без знаменателя. Если попыток сверки не было вовсе (0 строк
-`[converge]` во всём файле) — эту строку не показывай.
+For several ready tasks, name the **first in `tasks.md` row order**, then give
+only the remaining count, not the entire list. The same state must produce the
+same summary rather than an arbitrary selection.
 
-## Шаг 9 — следующий шаг
+Rule 5 fallback: if 1–4 do not match (no open questions, failures, in-progress
+tasks, or ready todo work), say everything is complete only if all tasks are
+`done`; otherwise say no work is currently ready (remaining todo dependencies
+may still be incomplete).
 
-Если `tasks.md` отсутствует — следующий шаг фиксирован независимо от всего
-остального: «Состояние стройки не найдено, вероятно проект ещё не прошёл фазу
-планирования.» Дальше в этом шаге ничего не проверяй.
+## Step 9a — is the build actually running?
 
-Иначе определи основную фразу «что дальше» правилами 1–3 по порядку —
-побеждает **первое** сработавшее (если `questions.md` отсутствует, правило 1
-считается несработавшим — см. шаг 3):
-
-1. **Есть открытый вопрос** (шаг 6 нашёл хотя бы один `open`) → основная фраза
-   — дождаться ответа владельца на этот вопрос (назови id). Если при этом есть
-   задачи `in_progress`, не зависящие от ответа, упомяни, что работа по ним
-   продолжается параллельно (неблокирующий чекпоинт — вопрос стопорит только
-   зависимые задачи, а не всю стройку).
-2. **Иначе есть задача со статусом `failed`** → основная фраза — разобраться в
-   причине сбоя этой задачи (назови id и блок), прежде чем блок может двигаться
-   дальше.
-3. **Иначе есть задача `in_progress`** → основная фраза — она продолжается
-   (назови id и блок), явных решений от владельца сейчас не требуется.
-
-Правило 4 (готовые к старту `todo`-задачи) проверяется **всегда**, независимо
-от того, сработало ли уже одно из правил 1–3: найди `todo`-задачи, у которых
-**все** id из колонки «зависит от» имеют статус `done` (или колонка пуста/«—»)
-— это задачи, готовые к старту прямо сейчас. `Todo`-задачи, у которых в
-«зависит от» есть id с любым другим статусом (например, зависимость сама ещё
-`todo`/`in_progress`, или что важнее — `failed`), в готовые не включай: их
-зависимость не выполнена, стартовать им рано.
-
-- Если ни одно из правил 1–3 не сработало и такая готовая задача нашлась — она
-  сама становится основной фразой: «эта задача готова к старту: <id> (<блок>)».
-- Если одно из правил 1–3 уже сработало и при этом нашлась независимая готовая
-  задача — добавь отдельным предложением к основной фразе: «независимо от
-  этого доступна для старта задача <id> (<блок>) — её зависимости уже
-  выполнены».
-
-Если готовых к старту задач нашлось несколько — назови **первую по порядку
-строк в `tasks.md`**, а про остальные добавь только счёт: «и ещё N готовых к
-старту». Перебирать все не нужно, а выбор «какую назвать» не должен зависеть от
-настроения: одно и то же состояние файлов обязано давать одну и ту же сводку.
-
-Правило 5 (fallback): если не сработало ни одно из правил 1–4 (нет открытого
-вопроса, нет `failed`, нет `in_progress`, нет ни одной готовой к старту
-`todo`-задачи) → основная фраза: «всё выполнено», если при этом все задачи
-`done`; иначе — «доступной для старта работы сейчас нет» (например, все
-оставшиеся `todo`-задачи ждут не done зависимостей).
-
-## Шаг 9а — идёт ли стройка на самом деле
-
-Граф задач говорит, что **осталось** сделать, но не говорит, **делается** ли это
-сейчас. Владелец спрашивает про статус ровно тогда, когда не уверен, — и разница
-между «стройка идёт» и «стройка стоит и ждёт твоего сообщения» для него важнее
-любой таблицы.
+The graph describes remaining work, not whether anyone is doing it now.
+Distinguishing an active build from one awaiting the owner's message matters
+more than a table.
 
 ```bash
 python3 <forge_home>/hooks/keep-building.py --status .
 ```
 
-- Печатает **«непрерывный режим выключен»** → стройка сейчас не идёт сама:
-  ближайший ход сессии закончится, и ничего не продолжится, пока владелец не
-  напишет. Так и скажи — прямо, одной строкой, вместе с тем, что доступной работы
-  осталось столько-то. Не пиши «стройка идёт» на одном основании, что задачи не
-  закрыты.
-- Печатает JSON маркера → режим включён; полезное оттуда: `released_reason`
-  (сторож сам отпустил стройку — значит она несколько ходов не двигалась) и
-  `last_hold_at` (когда он в последний раз возвращал сессию к работе).
-- Команда не нашлась или упала — так и скажи одной строкой и не гадай: сводка
-  без этого пункта остаётся верной, а выдуманный ответ — нет.
+- Output `непрерывный режим выключен`: work will not continue by itself after
+  the current turn. Say so explicitly in one line, with remaining available work.
+  Open tasks alone do not establish that the build is running.
+- Marker JSON: mode is enabled. Useful fields are `released_reason` (the guard
+  released work after several turns without progress) and `last_hold_at`
+  (last return to work).
+- Missing or failed command: say so in one line; do not guess. The rest of the
+  summary remains valid without this observation.
 
-Это read-only, как и всё остальное в сводке: `--status` ничего не меняет.
-Включать и выключать режим — дело команды стройки, а не сводки.
+`--status` is read-only. Enabling/disabling mode belongs to the build, not this summary.
 
-## Шаг 9в — лежат ли неразобранные ответы владельца
+## Step 9c — unprocessed owner answers
 
-Входящие канала забирает только стройка. Пока она не идёт, ответ владельца лежит
-в очереди неограниченно долго, и об этом не сообщает никто: владелец видит
-доставку, система ответа не получает. Измерено — три ответа пролежали четыре и
-пять дней, и один из них владелец считал давно принятым к сведению.
-
-Сводку зовут ровно тогда, когда владелец интересуется проектом, — это самое
-дешёвое место, чтобы застой перестал быть невидимым.
+Only the build consumes channel answers. While stopped, answers can remain queued
+indefinitely without notice: delivery is visible to the owner, but the system
+never applies them. Measured examples sat four or five days; the owner believed
+one was already acted upon. A requested summary is the cheapest time to expose this.
 
 ```bash
 curl -s "$CHANNEL_URL/healthz"
 ```
 
-- `pending_answers` больше нуля — скажи, сколько ответов не разобрано и сколько
-  лежит самый старый (`oldest_pending_sec`). Если стройка при этом не идёт (шаг
-  9а), скажи и это: ответ ждёт команды, которая его заберёт.
-- **Показывай, но не помечай.** `ack` без применения ответа съедает его молча:
-  адресат не отличит «ответа ещё нет» от «ответ уже забрали». Сводка read-only, и
-  здесь это правило особенно важно — применяет ответы стройка.
-- Канал не отвечает или `CHANNEL_URL` не задан — одной строкой скажи, что
-  проверка не делалась. `last_poll_ok_at` при этом стоит посмотреть отдельно: он
-  лежит в базе и показывает, когда канал работал в последний раз, даже если
-  сейчас он молчит.
+- Positive `pending_answers`: show count and oldest age (`oldest_pending_sec`).
+  If the build is stopped (9a), say the answer awaits the command that consumes it.
+- **Display, never acknowledge.** `ack` without applying an answer silently
+  consumes it; the recipient cannot distinguish no answer from already consumed.
+  This report is read-only; only the build applies answers.
+- No response or unset `CHANNEL_URL`: say the check was not performed.
+  Inspect `last_poll_ok_at` separately: it is stored in the database and records
+  the last working poll even when the channel is currently silent.
 
-## Шаг 9б — не отстал ли граф от трекера
+## Step 9b — has the graph fallen behind the tracker?
 
-Граф — источник правды для стройки, но работа умеет утекать мимо него: находки
-заводятся в трекере, задачи берутся оттуда, коммиты ссылаются на номера issue, а
-в граф это не возвращается. Сбой тихий и выглядит как успех — сводка показывает
-«почти всё сделано», хотя на самом деле диспетчеру нечего раздать.
+Tracker findings, tasks taken directly, and issue-linked commits can bypass the
+graph. The failure looks like success: a nearly-complete summary while the
+dispatcher has nothing useful to assign.
 
-Используй `.furca/tracker.json` по единому контракту
-`<forge_home>/templates/state/tracker-routing.md`: PUBLIC → приватный backlog и
-project-label; PRIVATE → собственный repo. Сравни число `open_issues` из:
+Use `.furca/tracker.json` under the single contract
+`<forge_home>/templates/state/tracker-routing.md`: PUBLIC → private backlog
+and project label; PRIVATE → the product repository. Compare `open_issues` from:
 
 ```bash
 python3 <forge_home>/templates/state/tracker.py <путь к проекту> summary
 ```
 
-с числом задач графа в статусе не-`done`. Helper читает все страницы и учитывает
-project-label, поэтому соседние проекты общего backlog не попадают в счётчик.
-UNKNOWN/недоступная visibility или конфигурация — сверка не подтверждена;
-не подставляй remote и не считай весь общий backlog.
+with graph tasks not `done`. The helper reads every page and scopes by project
+label, excluding neighboring backlog projects. UNKNOWN/unavailable visibility
+or configuration means unconfirmed; never substitute the remote or count the
+entire shared backlog.
 
-- Числа сопоставимы — всё в порядке, отдельной строки в сводке не нужно.
-- **Открытых в трекере кратно больше** — скажи прямо: граф отстал от того, что
-  происходит, и стройку в таком состоянии запускать бессмысленно — она возьмёт
-  давно сделанную задачу и упрётся. Измерено на живом проекте: 171 `done` в графе
-  при 74 открытых задачах в трекере, стройка простояла полтора месяца, и
-  обнаружилось это вопросом владельца, а не системой.
-- Трекера нет, `gh` не установлен или репозиторий не определяется — скажи одной
-  строкой, что сверка не делалась, и не гадай.
+- Comparable counts: no extra summary line.
+- **Tracker open count is several times larger**: say the graph has fallen
+  behind and starting a build is pointless; it may select obsolete work and stall.
+  A measured case had 171 done graph tasks and 74 tracker-open issues, stalled
+  for a month and a half until the owner asked.
+- No tracker, missing `gh`, or unresolved repository: one line saying the
+  comparison was not performed; no guessing.
 
-Колонка `issue` в `tasks.md` делает сверку точной: по ней видно, какие открытые
-задачи трекера уже есть в графе, а какие в него не попали вовсе.
+The task `issue` column makes reconciliation precise: it distinguishes represented
+tracker issues from those absent from the graph.
 
-## Шаг 9г — не осталось ли брошенных копий блоков
+## Step 9d — abandoned block worktrees
 
-Стройка селит каждый блок в свою копию репозитория и обязана убирать её после
-приёмки. Оборванная сессия этого не делает, и след остаётся молчаливым: копия
-лежит с неслитой работой, а `tasks.md` продолжает показывать её задачи
-`in_progress` — со стороны неотличимо от «блок ещё пишется». Разбор папки
-проектов 03.09.2026 нашёл пять таких копий, в двух — код блока, который две с
-половиной недели не доезжал до основной ветки. Нашёл это владелец руками, а не
-система: сводка о копиях не говорила ничего.
+Accepted block worktrees should be cleaned up. Interrupted sessions leave
+unmerged work while tasks still say in_progress, indistinguishable from active
+work. On 03.09.2026, five abandoned copies were found; two held code that had not
+reached main for two and a half weeks. The owner found them manually because
+summaries did not mention worktrees.
 
 ```bash
 git worktree list
 ```
 
-Для каждой копии, которая относится к этому проекту (имя вида
-`<репозиторий>-<блок>`), посмотри две вещи:
+For each project worktree (name `<репозиторий>-<блок>`), inspect:
 
 ```bash
-git -C <копия> log --oneline <основная ветка>..HEAD | wc -l   # неслитых коммитов
-git -C <копия> status --short | wc -l                          # грязных файлов
+git -C <копия> log --oneline <основная ветка>..HEAD | wc -l   # unmerged commits
+git -C <копия> status --short | wc -l                          # dirty files
 ```
 
-- **Копия есть, а блок в графе принят** (его задачи `done`) — скажи прямо: за
-  стройкой остался след, копию нужно убрать; если неслитых коммитов больше нуля,
-  скажи и это — там результат работы, который никуда не доехал.
-- **Копия есть, и блок в работе** — всё в порядке, отдельной строки не нужно.
-- **Неслитых коммитов больше нуля при задачах в `in_progress`, а стройка не идёт**
-  (шаг 9а) — это самый дорогой случай: работа сделана и потеряна из виду. Назови
-  копию, ветку и число коммитов.
+- Worktree exists but block is accepted (tasks done): say cleanup remains;
+  mention any unmerged commits, which hold work that never arrived elsewhere.
+- Worktree exists and block is active: no extra line.
+- Unmerged commits, tasks in_progress, **and the build stopped** (9a): the most
+  costly case, completed work lost from view. Name worktree, branch, and count.
 
-Заодно — процессы, пережившие свою копию: стенд блока поднимается обычным
-процессом, и удаление каталога его не убивает (11.09.2026 дев-сервер держал порт
-через час после приёмки блока).
+Also identify processes surviving their worktree: deleting a directory does not
+stop its development server (one still held a port an hour after acceptance on 11.09.2026).
 
 ```bash
 lsof -a -d cwd -Fpn 2>/dev/null \
   | awk '/^p/{pid=substr($0,2)} /^n/{print pid"\t"substr($0,2)}' \
   | grep -F "<имя репозитория>-" \
-  | while IFS=$'\t' read -r pid path; do [ -d "$path" ] || echo "сирота: $pid $path"; done
+  | while IFS=$'\t' read -r pid path; do [ -d "$path" ] || echo "orphan: $pid $path"; done
 ```
 
-Путь удалённого каталога `lsof` продолжает показывать — на этом сирота и
-ловится. Нашлась — назови pid и порт, но **сама ничего не гаси**: сводка
-read-only, а гасит стройка или владелец. Команд нет (`git`, `lsof` недоступны) —
-одной строкой скажи, что проверка не делалась.
+`lsof` still reports deleted working-directory paths; this identifies orphans.
+Report pid and port, but **stop nothing**: the build or owner owns cleanup.
+Missing `git`/`lsof`: say the check was not performed.
 
-## Шаг 10 — вывести сводку
+## Step 10 — present the summary
 
-Собери всё в одну человекочитаемую сводку на языке из настроек (`language`), без служебных терминов
-вроде названий скиллов, ролей-исполнителей или внутренних команд (роли из
-`progress.md`, показанные как часть исходных строк журнала на шаге 8 — не
-трогать, это цитата файла, а не твоя формулировка; статус-коды `done`,
-`in_progress`, `todo`, `failed`, `blocked` — тоже не переводить и не менять:
-это те же литералы, что в файле, так удобнее сверять глазами). Ориентировочная
-форма (не шаблон для копирования один в один, а порядок и состав разделов;
-любой блок ниже может быть заменён строкой про отсутствующий файл — см. шаг 3):
+Use configured arbitrary `language`, English fallback, in one readable summary.
+Avoid internal skill, executor-role, and command names. Keep roles in original
+log lines unchanged: they are file excerpts. Keep status literals `done`,
+`in_progress`, `todo`, `failed`, `blocked` unchanged for visual comparison.
+The following gives section order/content, not wording to copy verbatim;
+missing-file lines may replace any section as specified in step 3:
 
 ```
-Статус стройки: <имя каталога проекта>
+Build status: <имя каталога проекта>
 
-[строка про профиль, только если он не найден — см. шаг 2]
+[profile-not-found line only when applicable — step 2]
 
-Задачи (всего N): done — X, in_progress — X, blocked — X, todo — X, failed — X, cancelled — X
+Tasks (total N): done — X, in_progress — X, blocked — X, todo — X, failed — X, cancelled — X
 
-Активные блоки:
+Active blocks:
 - <блок> — <какие задачи держат его активным>
-(или «Активных блоков нет: вся текущая работа либо завершена, либо ещё не начата.»)
+(or no active blocks: all current work is completed or not yet started)
 
-Открытые вопросы владельцу:
-- <Qnnn>: <вопрос полным текстом> (блокирует: <id задач или «—»>)
-(или «Открытых вопросов нет.»)
+Open owner questions:
+- <Qnnn>: <вопрос полным текстом> (blocks: <id задач или «—»>)
+(or no open questions)
 
-Решения, принятые без тебя:
+Decisions made without you:
 - <decision-id>: <решение> — <почему>
-(или «Автономных решений не было.»)
+(or no autonomous decisions)
 
-Последние события журнала:
+Recent log events:
 <до 5 строк progress.md как есть>
-[строка про попытки сверки со спекой, если применимо — см. шаг 8]
+[convergence-attempt count when applicable — step 8]
 
-Следующий шаг: <фраза по правилам шага 9>
+Next step: <фраза по правилам шага 9>
 ```
 
-Не добавляй разделов сверх этого списка и не предлагай сам взяться за
-следующий шаг — это read-only отчёт, решение и действие остаются за владельцем
-или за `/fabrica`.
+Do not add sections or offer to perform the next step. Decisions and actions
+belong to the owner or `/fabrica`; this is a read-only report.
