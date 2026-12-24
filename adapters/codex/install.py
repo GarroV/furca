@@ -149,12 +149,14 @@ def main():
     inputs["config.defaults.md"] = digest(defaults)
     defaults = defaults.replace("session_model_recommended: opus", "session_model_recommended: " + policy["session"])
     outputs[bundle / "config.defaults.md"] = "<!-- " + OWNER + " -->\n" + render(defaults, home, policy)
-    # missio references this helper through forge_home; include it in drift checks.
-    helper = ROOT / "test/state-format.test.sh"
-    raw = helper.read_text()
-    inputs[str(helper.relative_to(ROOT))] = digest(raw)
-    first, rest = raw.split("\n", 1)
-    outputs[bundle / "test/state-format.test.sh"] = first + "\n# " + OWNER + "\n" + rest
+    # Workflow checks use explicit consumer-project arguments through forge_home.
+    # package.test.sh's only helper dependency is already shipped in templates/state/.
+    for name in ("state-format.test.sh", "package.test.sh"):
+        helper = ROOT / "test" / name
+        raw = helper.read_text()
+        inputs[str(helper.relative_to(ROOT))] = digest(raw)
+        first, rest = raw.split("\n", 1)
+        outputs[bundle / "test" / name] = first + "\n# " + OWNER + "\n" + rest
     for name in ("continuity.py", "hook.py"):
         original = ROOT / "adapters/codex" / name
         outputs[bundle / "adapters/codex" / name] = (
