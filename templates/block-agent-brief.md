@@ -123,8 +123,14 @@ future-stage criterion passed. The dispatcher reviews and checks those links.
   precisely and for free — retelling it in prose is forbidden. Measured on a live
   project: six block files grew to 6358 lines, three times the whole product's
   documentation, and every resume after a limit cutoff started by reading them in
-  full. **Ceiling: 120 lines.** Hit it and you cut the chronicle, not start a
-  second file.
+  full. **Ceiling: 120 lines for the mutable current-state summary only.** The
+  complete canonical block/API/acceptance/Definition of Done contract is outside
+  this limit; never truncate it or omit required sections to meet the ceiling.
+  Condense excess state without losing current position, next work, verified
+  results and how they were checked, or open facts. Replace stale/duplicate state
+  and cut the chronicle; do not move it to a second file or duplicate state to
+  evade the limit. Keep append-only decisions/cancellations, tracker links and
+  acceptance evidence intact in their canonical locations.
 - **Before handing over, run the affected tests, the tests of your block's direct
   consumers, and the project's fast core check** — not the whole suite. The full
   suite is run once by the dispatcher when the wave closes. Measured: across a
