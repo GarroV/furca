@@ -13,6 +13,8 @@ set -uo pipefail
 FURCA_HOME="$(cd "$(dirname "$0")/.." && pwd)"
 GUARD="$FURCA_HOME/hooks/guard-commit-scope.py"
 KEEP="$FURCA_HOME/hooks/keep-building.py"
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+unset FURCA_RUNTIME_HOME FURCA_RUNTIME CLAUDE_CODE_SESSION_ID CODEX_THREAD_ID
 export HOME="$(mktemp -d)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$HOME" "$WORK"' EXIT
@@ -112,7 +114,7 @@ expect_allow ".gitignore — путь, а не «всё дерево»"
 call_guard "$b" "git add ./src/api.py"
 expect_allow "относительный путь с точкой в начале"
 call_guard "$b" "git commit --amend --no-edit"
-expect_allow "--amend не сплошной, это правка последнего коммита"
+expect_deny "--amend без доказанной точной области запрещён"
 call_guard "$b" "git status"
 expect_silent "не add и не commit — страж молчит"
 call_guard "$b" "ls -la"
@@ -146,18 +148,15 @@ expect_deny "реальный git add -A после heredoc по-прежнем�
 echo
 echo "страж состава коммита: сверка индекса перед коммитом"
 
-# Запрет сплошного add снимает корень, но промахнуться путём можно и вручную.
-# Поэтому на самом коммите страж показывает фактический состав индекса — не
-# запрещая: сверить список обязан тот, кто пишет сообщение коммита.
+# The guard must refuse before the whole compound command executes.
 echo "чужое" > "$b/посторонний.txt"
 git -C "$b" add "посторонний.txt" 2>/dev/null
-call_guard "$b" "git commit -m 'волна принята'"
-expect_allow "обычный commit не запрещается"
-if [[ "$GUARD_OUT" == *"посторонний.txt"* ]]; then
-  passed=$((passed+1)); printf '  ok   в контекст попал фактический состав индекса\n'
-else
-  failed=$((failed+1)); printf '  FAIL состав индекса не показан перед коммитом: %s\n' "${GUARD_OUT:0:200}"
-fi
+call_guard "$b" "git commit -m wave"
+expect_deny "unscoped commit refuses"
+call_guard "$b" "git add progress.md && git commit -m wave"
+expect_deny "compound unscoped commit refuses before execution"
+call_guard "$b" "git commit --only -m wave -- progress.md"
+expect_allow "explicit commit paths pass"
 
 echo
 echo "страж состава коммита: собой ничего не ломает"

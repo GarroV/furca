@@ -3,7 +3,7 @@
 
 Ставится на событие PreToolUse и делает две вещи, пока в проекте идёт стройка:
 запрещает сплошной захват дерева (`git add -A`, `git add .`, `git commit -a`) и
-перед обычным коммитом показывает фактический состав индекса.
+требует явную область коммита (`git commit -m message -- <пути>`).
 
 Зачем механизм. Правило «коммить перечислением путей» записано и в скилле
 стройки, и в брифе блок-агента — подробно, с примерами и купленными уроками. Оно
@@ -20,7 +20,7 @@
    касается, и запрещать его — значит сделать стража тем, что снимают целиком.
 2. **Он не угадывает «чужое».** Отличить чужой файл от своего надёжно нельзя, а
    ложный запрет останавливает стройку на ровном месте. Поэтому запрет только на
-   форму команды (она однозначна), а разбор состава — показом, не отказом.
+   форму команды: коммит должен явно называть пути и не включать весь индекс.
 3. **Он не ломает сессию собой.** Любая ошибка, любой мусор на входе — выход 0 и
    молчание.
 """
@@ -30,7 +30,6 @@ import json
 import os
 import re
 import shlex
-import subprocess
 import sys
 from pathlib import Path
 
@@ -139,30 +138,63 @@ def sweeping_reason(segment: str):
     return None
 
 
-def staged_files(cwd: str):
+def commit_scope_reason(segment: str):
+    """Accept only a bounded Git commit form with literal path arguments.
+
+    Git commits with paths use --only semantics, leaving unrelated staged entries
+    alone. An add earlier in the shell command cannot establish commit ownership.
+    Unknown options and amend require a separate scope proof and are refused here.
+    """
     try:
-        out = subprocess.run(
-            # quotepath=false: иначе git отдаёт кириллицу и сербские буквы
-            # восьмеричными escape-последовательностями, и список путей,
-            # который человек должен сверить глазами, нечитаем.
-            ["git", "-C", cwd, "-c", "core.quotepath=false",
-             "diff", "--cached", "--name-only"],
-            capture_output=True, text=True, timeout=5,
-        )
-        if out.returncode != 0:
-            return []
-        return [line for line in out.stdout.splitlines() if line.strip()]
-    except Exception:
-        return []
-
-
-def is_commit(command: str) -> bool:
-    return any(
-        (lambda w: len(w) > 1 and os.path.basename(w[0]) == "git" and "commit" in w)(
-            seg.split()
-        )
-        for seg in segments(command)
-    )
+        words = shlex.split(segment)
+    except ValueError:
+        words = segment.split()
+    if len(words) < 2 or os.path.basename(words[0]) != "git":
+        return None
+    idx = 1
+    while idx < len(words) and words[idx].startswith("-"):
+        idx += 2 if words[idx] in ("-C", "-c", "--git-dir", "--work-tree") else 1
+    if idx >= len(words) or words[idx] != "commit":
+        return None
+    args = words[idx + 1:]
+    reason = ("During a guarded build, use git commit --only -m <message> -- <paths>. "
+              "An unscoped commit can include another session’s staged work, even after "
+              "git add <paths> in the same command. Unsupported options, amend and "
+              "dynamic/pathspec scopes require an exact scope proof; leave other staged work unchanged.")
+    i = 0
+    while i < len(args) and args[i] != "--":
+        option = args[i]
+        if option in ("-m", "--message"):
+            i += 2
+            if i > len(args):
+                return reason
+            continue
+        if option.startswith("--message=") or option in ("--only", "--quiet", "--verbose", "--signoff"):
+            i += 1
+            continue
+        if option.startswith("-") and not option.startswith("--"):
+            flags = option[1:]
+            consumed = False
+            for pos, flag in enumerate(flags):
+                if flag == "m":
+                    i += 1 if pos + 1 < len(flags) else 2
+                    consumed = True
+                    break
+                if flag not in "qvso":
+                    return reason
+            if consumed:
+                if i > len(args):
+                    return reason
+                continue
+            if flags:
+                i += 1
+                continue
+        return reason
+    paths = args[i + 1:]
+    if not paths or any(p in (".", "..") or not p or p.startswith(("-", ":", "~"))
+                        or any(c in p for c in "*?[]{}$`\n") for p in paths):
+        return reason
+    return None
 
 
 def deny(reason: str) -> None:
@@ -171,16 +203,6 @@ def deny(reason: str) -> None:
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
             "permissionDecisionReason": reason,
-        }
-    }, ensure_ascii=False))
-
-
-def inform(context: str) -> None:
-    print(json.dumps({
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "allow",
-            "additionalContext": context,
         }
     }, ensure_ascii=False))
 
@@ -219,19 +241,11 @@ def main() -> int:
             )
             return 0
 
-    if is_commit(command):
-        files = staged_files(cwd)
-        if files:
-            shown = "\n".join(f"  {f}" for f in files[:20])
-            more = f"\n  … и ещё {len(files) - 20}" if len(files) > 20 else ""
-            inform(
-                f"В индексе {len(files)} путей — они уедут в этот коммит:\n"
-                f"{shown}{more}\n"
-                "Сверь со списком файлов своей задачи. Лишний путь — разобраться, "
-                "откуда он взялся, и убрать (git restore --staged <путь>), а не "
-                "коммитить: сообщение коммита должно описывать то, что в нём "
-                "лежит."
-            )
+    for segment in segments(command):
+        reason = commit_scope_reason(segment)
+        if reason:
+            deny(reason)
+            return 0
     return 0
 
 

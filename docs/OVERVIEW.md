@@ -330,7 +330,11 @@ current decision-ID contract.
 
 Detailed named-path staging prose failed twice in three days. Now
 `hooks/guard-commit-scope.py` refuses `git add -A`, `git add .`,
-`git commit -a` during building and shows actual staged paths before commit.
+`git commit -a` during building and requires an explicit commit path scope.
+Use `git commit --only -m <message> -- <paths>`; an earlier explicit add does not
+limit an unscoped commit. Literal paths and message/only/quiet/verbose/signoff
+options are supported. Dynamic paths, pathspec magic, unknown options and amend
+without exact scope proof are refused. The guard never changes the index.
 
 The old `hooks/guard-wave-width.py` narrowed waves near an allowance limit,
 counting blocks rather than short `norma`, `optio`, `exploratio` roles

@@ -185,7 +185,9 @@ successful preparation.
 
    **Blanket staging is mechanically forbidden** by
    `hooks/guard-commit-scope.py`: `git add -A`, `git add .`, `git commit -a`.
-   Compare the guard's actual staged-file list with task ownership before committing.
+   Use `git commit --only -m <message> -- <paths>` to leave other staged work intact.
+   Unscoped commits (including after explicit add), unsupported scopes and amend
+   without exact scope proof are refused before execution.
 
    If `--check` reports `НЕ зарегистрирован`, warn once in the terminal:
    install with system `install.sh`, or restart Claude Code if the session
