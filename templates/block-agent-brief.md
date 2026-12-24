@@ -133,10 +133,12 @@ future-stage criterion passed. The dispatcher reviews and checks those links.
   blocks. **A run that skips tests is a failed run**, not a green one: report the
   number of tests actually executed, and if something was skipped because the
   environment was missing, say so instead of reporting green.
-- **Changed public API:** link `docs/furca/blocks/{{block name}}.consumers.json`
+- **Changed public API or shared text target/anchor used by tests:** link `docs/furca/blocks/{{block name}}.consumers.json`
   in this brief and the handover. Follow
   `<forge_home>/skills/fabrica/references/direct-consumers.md`: preserve changed
-  entries, discovered production **and test** importers, reproducible search/output,
+  entries, discovered production **and test** users (including non-importing tests
+  that read/patch the changed file or anchor), reproducible bounded searches of
+  existing test roots by path and old/new anchors with reviewed output,
   and per-consumer links to successful executed targeted receipts or concrete
   contract-based N/A. The discovered list is independent of which tests you ran.
   Environment-unconfirmed and unexecuted checks remain incomplete. Search/receipt

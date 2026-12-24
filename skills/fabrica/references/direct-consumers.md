@@ -1,18 +1,33 @@
 # Focused direct-consumer acceptance
 
-When a block changes a public entry point, preserve a version 1 JSON manifest in
+When a block changes a public entry point **or a shared source file/anchor used
+by a direct text-based test**, preserve a version 1 JSON manifest in
 `docs/furca/blocks/<block>.consumers.json` and link it from both its brief and
-handover. Inventory changed public entries and **all discovered direct production
-and test importers**, including those absent from the worker's original check list.
-The dispatcher reviews the diff and discovery output, rather than deriving the
-inventory from the submitted receipts. Repeat discovery if the public diff changes.
+handover. Inventory changed entries and **all discovered direct production and
+test users**: importers/reexports and tests that read or patch the target as text
+without importing it. A moved guard or changed anchor triggers this discovery
+even when the public API is unchanged. Use the existing `apis[].entry` file path
+and `kind: test` for a text-target mutator; no new manifest version is needed.
 
-For each entry record a reproducible search command, its scope and output in a
-project-relative evidence file. Use language-appropriate searches across production
-and test roots (including reexports where relevant). Review search results and
-record limitations: static search is not a guarantee about dynamic imports or a
-dependency engine. An empty consumer list is allowed only when reviewed discovery
-output supports it. Do not omit a discovered importer because no check was run.
+The dispatcher reviews the diff and recorded discovery output independently of
+the submitted receipts. Repeat discovery when the relevant diff changes. For each
+entry record reproducible search commands, roots, output and reviewed limitations
+in a project-relative evidence file. Search production/test roots for imports and
+bound the text-user search to existing test roots using the changed source path,
+basename and relevant **old and new** anchor literals from the diff. For example:
+
+```
+rg -n -F -e src/auth/routes.ts -e routes.ts -e OLD_GUARD -e requireAdmin test tests
+```
+
+Use only roots that exist in the project, and shell-quote literal arguments when
+choosing the command. Inspect matches for actual file reads/patches; record why
+unrelated matches are excluded. A test may assemble paths or anchors, so review
+nearby helpers where results require it and record any remaining uncertainty.
+This bounded file/path/anchor search is not a dependency graph or a completeness
+claim about dynamic dependencies. An empty list needs reviewed discovery evidence.
+Do not omit a discovered user because no check was run; do not turn unrelated
+mutation files into a mandatory whole-project mutation run.
 
 The manifest is a small recorded-state contract, not an executor. Never evaluate
 search or receipt commands from metadata. Independently choose and run the narrow
@@ -56,7 +71,7 @@ consumers when its real check covers them. Evidence files must exist, be nonempt
 and resolve inside the project; Markdown anchors follow the existing evidence
 checker contract. Use paths without anchors for public entries and consumers.
 
-An importer may instead carry this explicit resolution:
+A direct user may instead carry this explicit resolution:
 
 ```json
 {"status": "non-applicable", "basis": "unchanged-contract",
@@ -71,7 +86,8 @@ environments and checks that were not executed are incomplete, even with a reaso
 string. `environment-unconfirmed` never counts as passing execution. Restore the
 environment and run the narrow check, or demonstrate an actual contract-based N/A.
 
-Before the general gate or full wave check, run:
+Before the general gate, stand acceptance or any separately authorized full wave
+check, run:
 
 ```
 python3 <forge_home>/templates/state/check-requirement-coverage.py <project> --accept --block <block> --consumers docs/furca/blocks/<block>.consumers.json
@@ -80,11 +96,14 @@ python3 <forge_home>/templates/state/check-requirement-coverage.py <project> --a
 Consumer reconciliation runs first, even for legacy projects without requirement
 coverage maps. A missing resolution names the exact consumer and requests its
 narrow passing check or justified N/A. Do not proceed to a full suite to conceal
-that refusal. For changes without public API impact, the existing command without
-`--consumers` remains compatible. Do not create a new whole-project gate.
+that refusal. For changes without public API or shared text-target impact, the
+existing command without `--consumers` remains compatible. Do not create a new
+whole-project gate.
 
 Verification: `python3 test/direct-consumers.test.py` exercises discovery and real
-targeted checks on two synthetic importers, including a test consumer, refusal
+targeted checks on synthetic importers and a non-importing text mutator. An
+anchor refactor demonstrates stale refusal and fixed passing execution before
+the stand gate, with unrelated mutation files excluded. It also covers refusal
 before the general gate, explicit N/A, incomplete receipts and inert metadata.
 Set `FURCA_TEST_ROOT` to an installed runtime root to verify its checker with the
 same fixtures. No consumer project is tested by this fixture suite.

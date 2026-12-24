@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Focused acceptance against two synthetic direct importers, including tests."""
+"""Focused acceptance against importers and non-importing text-target tests."""
 import copy
 import importlib.util
 import json
@@ -88,6 +88,112 @@ class Consumers(unittest.TestCase):
         (self.root / "docs/furca").mkdir(parents=True)
         (self.root / "docs/furca/spec.md").write_text("# Legacy")
         self.assertIn("SKIP: legacy", checker.check(self.root, accept=True))
+
+
+class TextMutator(unittest.TestCase):
+    def test_refactored_anchor_requires_real_narrow_mutator_receipt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "src").mkdir()
+            (root / "tests").mkdir()
+            target = root / "src/shared.py"
+            target.write_text("def value(): return 7  # OLD_GUARD\n")
+            importer = "from src.shared import value\nassert value() == 7\nprint('import assertion passed')\n"
+            (root / "ordinary.py").write_text(importer)
+            # This external test reads and patches text; it never imports shared.
+            mutator = root / "tests/mutation_guard.py"
+            mutator.write_text(
+                "from pathlib import Path\n"
+                "text = Path('src/shared.py').read_text()\n"
+                "anchor = 'return 7  # OLD_GUARD'\n"
+                "assert text.count(anchor) == 1, 'stale mutation anchor'\n"
+                "patched = text.replace(anchor, 'return 8  # MUTATED')\n"
+                "namespace = {}\nexec(patched, namespace)\n"
+                "assert namespace['value']() == 8\n"
+                "print('one harmless in-memory mutation checked')\n")
+            (root / "tests/mutation_unrelated.py").write_text(
+                "raise AssertionError('unrelated mutation must not run')\n")
+
+            def run(path):
+                return subprocess.run([sys.executable, path], cwd=root, capture_output=True, text=True)
+
+            old = run("tests/mutation_guard.py")
+            self.assertEqual(old.returncode, 0, old.stderr)
+            # Same public API; only the text anchor changes.
+            target.write_text("def value(): return 7  # NEW_GUARD\n")
+            stale = run("tests/mutation_guard.py")
+            self.assertNotEqual(stale.returncode, 0)
+            self.assertIn("stale mutation anchor", stale.stderr)
+            imported = run("ordinary.py")
+            self.assertEqual(imported.returncode, 0, imported.stderr)
+            search_args = ["rg", "-n", "-F", "-e", "src/shared.py", "-e", "shared.py",
+                           "-e", "OLD_GUARD", "-e", "NEW_GUARD", "tests"]
+            search = subprocess.run(search_args, cwd=root, capture_output=True, text=True, check=True)
+            self.assertIn("tests/mutation_guard.py:", search.stdout)
+            self.assertNotIn("mutation_unrelated.py", search.stdout)
+            self.assertNotIn("import shared", mutator.read_text())
+            self.assertNotIn("from src.shared", mutator.read_text())
+            imports = subprocess.run(["rg", "-l", "-F", "from src.shared import", "--glob", "*.py", "."],
+                                     cwd=root, capture_output=True, text=True, check=True)
+            self.assertEqual(imports.stdout.splitlines(), ["./ordinary.py"])
+            (root / "search.txt").write_text(
+                "Scope: tests; literal source path/basename and old/new diff anchors.\n" + search.stdout +
+                "Reviewed: mutation_guard.py reads/patches shared text; unrelated file has no target.\n"
+                "Import search: rg -l -F 'from src.shared import' --glob '*.py' .\n" + imports.stdout +
+                "No dynamic completeness claim.\n")
+            (root / "ordinary.log").write_text(imported.stdout + imported.stderr)
+            (root / "stale.log").write_text(stale.stdout + stale.stderr)
+            data = dict(version=1, revision="refactored", apis=[dict(entry="src/shared.py",
+                        search=dict(command=" ".join(search_args), evidence="search.txt"), consumers=[
+                            dict(path="ordinary.py", kind="production", resolution=dict(status="checked", receipts=["ordinary"])),
+                            dict(path="tests/mutation_guard.py", kind="test")])], receipts=[
+                        dict(id="ordinary", status="pass", executed=True, exit_code=0, checks=1,
+                             revision="refactored", command="python3 ordinary.py", consumers=["ordinary.py"], evidence="ordinary.log")])
+
+            def accept():
+                (root / "consumers.json").write_text(json.dumps(data))
+                return subprocess.run([sys.executable, str(HELPER), str(root), "--accept",
+                                       "--consumers", "consumers.json"], capture_output=True, text=True)
+
+            def refused():
+                result = accept()
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("tests/mutation_guard.py:", result.stderr)
+                self.assertNotIn("spec.md", result.stderr)  # refused before the general/stand gate
+
+            refused()  # missing resolution
+            consumer = data["apis"][0]["consumers"][1]
+            consumer["resolution"] = dict(status="checked", receipts=["mutator"])
+            refused()  # missing receipt
+            good = dict(id="mutator", status="pass", executed=True, exit_code=0, checks=1,
+                        revision="refactored", command="python3 tests/mutation_guard.py",
+                        consumers=["tests/mutation_guard.py"], evidence="stale.log")
+            for changes in [dict(status="failed", exit_code=stale.returncode), dict(executed=False),
+                            dict(status="not-executed"), dict(status="environment-unconfirmed"),
+                            dict(revision="before-refactor")]:
+                with self.subTest(changes=changes):
+                    data["receipts"] = [data["receipts"][0], dict(good, **changes)]
+                    refused()
+
+            mutator.write_text(mutator.read_text().replace("OLD_GUARD", "NEW_GUARD"))
+            fixed = run("tests/mutation_guard.py")
+            self.assertEqual(fixed.returncode, 0, fixed.stderr)
+            self.assertIn("one harmless", fixed.stdout)
+            self.assertEqual(target.read_text(), "def value(): return 7  # NEW_GUARD\n")
+            (root / "fixed.log").write_text(fixed.stdout + fixed.stderr)
+            data["receipts"] = [data["receipts"][0], dict(good, evidence="fixed.log")]
+            self.assertIn("PASS:", checker.consumer_check(root, self.write_manifest(root, data)))
+            (root / "docs/furca").mkdir(parents=True)
+            (root / "docs/furca/spec.md").write_text("# Legacy synthetic package\n")
+            accepted = accept()
+            self.assertEqual(accepted.returncode, 0, accepted.stderr)
+            self.assertIn("PASS:", accepted.stdout)
+            self.assertIn("SKIP: legacy", accepted.stdout)
+
+    @staticmethod
+    def write_manifest(root, data):
+        (root / "consumers.json").write_text(json.dumps(data))
+        return "consumers.json"
 
 
 if __name__ == "__main__":

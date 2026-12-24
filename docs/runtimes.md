@@ -58,10 +58,11 @@ use the same source workflow and checker.
 
 The runtime templates also include the opt-in read-only [tracker identity gate](tracker-issues.md), `check-tracker-issues.py`. Ordo requires it after mirroring, and fabrica before changing tracker issues through graph links. Offline state validation does not contact GitHub.
 
-For public API changes, both runtimes use the same versioned
+For public API or shared text-target/anchor changes, both runtimes use the same versioned
 [direct-consumer manifest and focused receipt check](../skills/fabrica/references/direct-consumers.md).
 `check-requirement-coverage.py --consumers <project-relative manifest>` reconciles
-discovered production/test importers before requirement coverage. It never runs
+discovered production/test users, including non-importing text-patching mutation
+checks, before requirement coverage and stand acceptance. It never runs
 commands from metadata. The default requirement checker remains compatible.
 
 ## Models and role instructions

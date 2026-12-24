@@ -559,12 +559,15 @@ with an until-loop, not backgrounded `sleep`. Two unchanged turns are polling, n
 
 ## Step 3 — block acceptance
 
-**Focused direct consumers.** For a changed public API, first follow
+**Focused direct consumers.** For a changed public API or shared source file/anchor
+read or patched by tests (even with unchanged public API), first follow
 [the direct-consumer contract](references/direct-consumers.md). Review discovery
-against the public diff, including production and test importers; retain the
-manifest link in the brief and handover. Run the checker below with
-`--consumers docs/furca/blocks/<name>.consumers.json` before the general gate.
-Every discovered importer needs a concrete successful executed targeted receipt
+against the relevant diff, including production/test importers and non-importing
+text-target mutators found by bounded path/old-and-new-anchor searches in existing
+test roots; retain the manifest link in the brief and handover. Run the checker below with
+`--consumers docs/furca/blocks/<name>.consumers.json` before the general gate or
+stand acceptance.
+Every discovered direct user needs a concrete successful executed targeted receipt
 or reviewed contract-based N/A. An uncovered consumer returns the block for its
 narrow check; environment-unconfirmed/unexecuted receipts and reason strings do
 not establish execution. Do not compensate with a full suite or execute metadata.

@@ -65,7 +65,7 @@ own-issue identity verification: [docs/tracker-issues.md](docs/tracker-issues.md
 Block limits, targeted offline checks, and focused guard updates:
 [docs/wave-guard.md](docs/wave-guard.md).
 
-Discovered production/test consumers reconciled with executed targeted checks:
+Discovered production/test consumers, including non-importing text mutators, reconciled with executed targeted checks:
 [focused acceptance contract](skills/fabrica/references/direct-consumers.md).
 
 Fresh-checkout dependencies and active pre-push before dispatch:
