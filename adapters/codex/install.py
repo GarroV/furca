@@ -38,6 +38,34 @@ def hook_groups(data):
             if "# furca-codex" in hook.get("command", "")]
 
 
+def update_hook_groups(data, required):
+    """Replace each uniquely owned group in place; reject ambiguous ownership."""
+    updated = dict(data.get("hooks", {}))
+    seen = set()
+    for event, groups in updated.items():
+        if not isinstance(groups, list):
+            raise ValueError("hook event groups must be a list: " + event)
+        replacement = list(groups)
+        for index, group in enumerate(groups):
+            if not isinstance(group, dict) or not isinstance(group.get("hooks", []), list):
+                raise ValueError("invalid hook group: " + event)
+            hooks = group.get("hooks", [])
+            if any(not isinstance(h, dict) or not isinstance(h.get("command", ""), str) for h in hooks):
+                raise ValueError("invalid hook command: " + event)
+            owned = [h for h in hooks if "# furca-codex" in h.get("command", "")]
+            if not owned:
+                continue
+            if event not in required or event in seen or len(hooks) != 1:
+                raise ValueError("ambiguous FURCA hook ownership: " + event)
+            seen.add(event)
+            replacement[index] = required[event]
+        updated[event] = replacement
+    for event, group in required.items():
+        if event not in seen:
+            updated[event] = updated.get(event, []) + [group]
+    return dict(data, hooks=updated)
+
+
 def main():
     check = sys.argv[1:] == ["--check"]
     if sys.argv[1:] not in ([], ["--check"]):
@@ -179,15 +207,7 @@ def main():
             raise ValueError("installation directory points outside CODEX_HOME: " + str(path.parent))
         if path.is_symlink() or (path.exists() and OWNER not in path.read_text()):
             raise ValueError("unowned installation target: " + str(path))
-    for event, groups in list(data.get("hooks", {}).items()):
-        kept = []
-        for group in groups:
-            hooks = [h for h in group.get("hooks", []) if "# furca-codex" not in h.get("command", "")]
-            if hooks:
-                kept.append(dict(group, hooks=hooks))
-        data["hooks"][event] = kept
-    for event, group in required.items():
-        data.setdefault("hooks", {}).setdefault(event, []).append(group)
+    data = update_hook_groups(data, required)
     if not profile.exists():
         atomic(profile, f"---\nforge_home: {bundle}\nlanguage: en\nstand_host: \"\"\ntelegram: \"off\"\n"
                + f"session_model_recommended: {policy['session']}\nagent_models: {{}}\n---\n")

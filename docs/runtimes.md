@@ -19,6 +19,14 @@ Codex artifacts live under `$CODEX_HOME` (default `~/.codex`). Its profile is `f
 
 The source workflow and role instructions remain in `skills/`, `templates/` and `agents/`. `adapters/codex/render.py` translates runtime syntax and supplies a Codex contract. Generated artifacts are not edited by hand: edit the source or Codex policy and reinstall. `--check` fails after source, policy or artifact drift. Claude's existing files are not regenerated or moved by the Codex installer.
 
+Codex updates replace each existing FURCA hook group at its current position;
+missing groups are appended on first installation. Foreign groups, their order
+and contents, and independent settings are preserved. Duplicate managed groups,
+groups mixing managed and foreign hooks, or managed hooks under an unexpected
+event cause installation to fail before any files are written. Resolve ownership
+in the canonical hook configuration before retrying; do not delete unrelated
+hooks or edit generated runtime files to bypass the refusal.
+
 Set common preferences such as language and stand location in the Codex profile. Configure them according to the machine's existing rules before starting a build; installation does not grant permission to start local containers. Channel credentials, when needed, belong in the Codex-local `furca/channel.env` or the existing environment. The adapter does not copy credentials from Claude and never starts a second Telegram listener.
 
 The runtime also includes executable `test/state-format.test.sh`, used by missio with an explicit project path. Its source and installed contents are included in `--check`; missing or changed helpers fail the check. Decision references accept legacy numeric IDs and new `D-` + UUID4 hex IDs in both table rows and Markdown decision sections, while duplicate IDs across the two formats remain invalid. The runtime templates include `new-decision-id.py`; existing state is not renumbered. Task and question table rows must match their header column count; escaped pipes and pipes inside inline code do not split columns. Stage comparisons use the same pipe handling for both the task and its dependencies.
@@ -55,6 +63,10 @@ Project task state and acceptance evidence stay in the existing project files. R
 Lifecycle observations record native role ids and active model fields under Codex's local `furca/` directory. The Stop adapter releases the parent while recorded workers are running. A missing terminal event older than thirty minutes reports unknown liveness and releases rather than silently starting duplicate work. This applies only to an active build. Image-role exceptions use runtime-supplied role/unique child identity; the parent session id is never treated as proof of the caller's role.
 
 ## Validation
+
+`python3 test/codex-install-order.test.py` checks fresh installation, updates
+between foreign groups, repeat-update idempotence, and refusal without writes
+for ambiguous managed ownership, using isolated fake homes only.
 
 `bash test/codex.test.sh` exercises installation/profile isolation, preservation of unrelated hooks, stale artifact refusal, native role/effort selection, hard-block configuration, prohibited and permitted tool calls, patch inspection, image-role handling and stopping the adapter. Existing Claude tests remain part of regression validation. These tests use isolated homes and synthetic events; they do not by themselves prove live client hook support or a completed production build.
 
