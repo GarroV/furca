@@ -16,6 +16,13 @@ defined_decisions() {
     -e 's/^#{1,6}[[:space:]]+(D[0-9]+|D-[0-9a-f]{32})([[:space:]:.].*|$)/\1/p' "$1"
 }
 
+# Ссылка с явным префиксом системы («FURCA D129», «правило системы D129») — это
+# решение системы, а не проекта: в decisions.md проекта его нет и быть не должно.
+# Такие вхождения вырезаются до поиска ссылок на решения проекта (#374).
+strip_system_decision_refs() {
+  sed -E 's/(FURCA|FORGE|[Сс]истем[аыеу]?|system)[[:space:]]+(D[0-9]+|D-[0-9a-f]{32})//g'
+}
+
 # Прогоняет все проверки ссылочной целостности по одной фикстуре.
 # Завершает весь скрипт (exit 1) при первом найденном нарушении.
 # Прячет трубы, которые разделителями не являются: экранированные (\|) и стоящие
@@ -194,7 +201,8 @@ check_fixture() {
       echo "FAIL: [$FIXTURE] найдена ссылка на несуществующее решение $dref"
       exit 1
     fi
-  done < <(grep -ohE '(D[0-9]+|D-[0-9a-f]{32})' "$TASKS" "$QUESTIONS" "$PROGRESS" || true)
+  done < <(cat "$TASKS" "$QUESTIONS" "$PROGRESS" | strip_system_decision_refs \
+    | grep -oE '(D[0-9]+|D-[0-9a-f]{32})' || true)
 
   # Explicit append-only cancellation links; historical prose is not interpreted.
   python3 "$FURCA_HOME/templates/state/check-decision-links.py" "$TASKS" "$DECISIONS"

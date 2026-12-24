@@ -38,4 +38,13 @@ cat > "$decisions" <<'EOF'
 ## D002 Short codes referring to D001
 EOF
 refuse 'undeclared reference' 'несуществующее решение D001'
+# A prefixed reference points at a system decision, which the project file never holds (#374).
+cat > "$decisions" <<'EOF2'
+# Decisions
+## D001: Test domain
+EOF2
+printf '\n2026-07-29 12:01 [setup] System rule (FURCA D129) applies\n' >> "$TMP/project/progress.md"
+check
+printf '\n2026-07-29 12:02 [setup] Project reference D777 is missing\n' >> "$TMP/project/progress.md"
+refuse 'unprefixed missing reference next to a system one' 'несуществующее решение D777'
 echo 'PASS: decision sections, table compatibility, mixed duplicates and missing IDs'
