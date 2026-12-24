@@ -343,6 +343,13 @@ bash <forge_home>/test/package.test.sh <путь к проекту>
 bash <forge_home>/test/state-format.test.sh <путь к проекту>
 ```
 
+This same boundary applies immediately after adding a task row or changing its
+block reference in `tasks.md`, even when no block file or plan entry changed.
+Validate against declared blocks, retaining the existing `chores` exception.
+An undeclared block reference holds affected dispatch and acceptance; do not
+close that same wave until the reference is repaired and both checks pass.
+Apply the policy below for unrelated ready blocks.
+
 Run at this mutation boundary, before affected dispatch or acceptance, including
 registration edits made during acceptance; do not wait for another top-level
 invocation. Pass the actual project path: no-argument fixture/self-test success
@@ -594,8 +601,9 @@ with an until-loop, not backgrounded `sleep`. Two unchanged turns are polling, n
 
 ## Step 3 — block acceptance
 
-If block registration changed mid-build, apply **Mid-build block registration**
-above before accepting the affected block, including changes made in this step.
+If block registration or a task's block reference changed mid-build, apply
+**Mid-build block registration** above before accepting the affected block,
+including task-only changes made in this step and before closing that same wave.
 
 **Focused direct consumers.** For a changed public API or shared source file/anchor
 read or patched by tests (even with unchanged public API), first follow
