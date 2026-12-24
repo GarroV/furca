@@ -114,6 +114,14 @@ output path there too**: JUnit XML is widely supported; native JSON also works.
 Acceptance uses that report to reconcile executed and skipped checks. Exit codes
 alone look identical for two hundred executed checks and zero registered checks.
 
+Resolve the report path and every intermediate run directory inside the repository
+copy used by this invocation (for example, `<copy-root>/.checks/run/`), so parallel
+copies cannot overwrite or clean each other's output. Resolve relative paths from
+that copy's root, not a shared canonical checkout; reject paths resolving outside
+it before writing or cleaning. A copy rooted in `/tmp` is valid; a shared `/tmp`
+output directory outside it is not. Cleanup stays within this copy's declared
+output directories. This is an instruction contract, not an OS access sandbox.
+
 **A report format alone is insufficient: a gate must fail on its own.** This rule
 was already documented yet failed in practice: a project with 2800 tests stayed
 green for six months with 339 database checks unexecuted because credentials were
