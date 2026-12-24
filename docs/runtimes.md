@@ -26,6 +26,8 @@ groups mixing managed and foreign hooks, or managed hooks under an unexpected
 event cause installation to fail before any files are written. Resolve ownership
 in the canonical hook configuration before retrying; do not delete unrelated
 hooks or edit generated runtime files to bypass the refusal.
+The Claude installer leaves settings and its backup byte-for-byte unchanged
+when the existing registrations already match, including owner formatting.
 
 Set common preferences such as language and stand location in the Codex profile. Configure them according to the machine's existing rules before starting a build; installation does not grant permission to start local containers. Channel credentials, when needed, belong in the Codex-local `furca/channel.env` or the existing environment. The adapter does not copy credentials from Claude and never starts a second Telegram listener.
 
@@ -66,7 +68,8 @@ Lifecycle observations record native role ids and active model fields under Code
 
 `python3 test/codex-install-order.test.py` checks fresh installation, updates
 between foreign groups, repeat-update idempotence, and refusal without writes
-for ambiguous managed ownership, using isolated fake homes only.
+for ambiguous managed ownership, plus unchanged Claude settings on a repeat
+installation, using isolated fake homes only.
 
 `bash test/codex.test.sh` exercises installation/profile isolation, preservation of unrelated hooks, stale artifact refusal, native role/effort selection, hard-block configuration, prohibited and permitted tool calls, patch inspection, image-role handling and stopping the adapter. Existing Claude tests remain part of regression validation. These tests use isolated homes and synthetic events; they do not by themselves prove live client hook support or a completed production build.
 

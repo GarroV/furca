@@ -96,6 +96,18 @@ class HookOrder(unittest.TestCase):
         self.assertEqual(tree_state(self.home), before)
         self.assertFalse((self.codex/'furca').exists())
 
+    def test_claude_noop_preserves_settings_bytes(self):
+        command = ['bash', str(ROOT/'install.sh'), '--runtime', 'claude']
+        subprocess.run(command, env=self.env, capture_output=True, check=True)
+        settings = self.home/'.claude/settings.json'
+        data = json.loads(settings.read_text())
+        data['owner_setting'] = {'keep': True}
+        # Formatting is independent owner data as well.
+        settings.write_text(json.dumps(data, separators=(',', ':'))+'\n')
+        before = tree_state(self.home)
+        subprocess.run(command, env=self.env, capture_output=True, check=True)
+        self.assertEqual(tree_state(self.home), before)
+
 
 if __name__ == '__main__':
     unittest.main()

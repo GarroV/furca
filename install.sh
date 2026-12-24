@@ -75,9 +75,11 @@ HOOKS = [
 ]
 
 settings = {}
+original_settings = None
 if settings_path.exists():
     try:
-        settings = json.loads(settings_path.read_text(encoding="utf-8"))
+        original_settings = settings_path.read_text(encoding="utf-8")
+        settings = json.loads(original_settings)
     except Exception:
         # Испорченный settings.json чинит владелец, а не установщик: перезаписать
         # его своей версией значит молча снести все его настройки.
@@ -116,10 +118,11 @@ for event, filename, timeout, status, matcher in HOOKS:
         action = "зарегистрирован"
     print(f"hook: {filename} {action} ({event})")
 
-settings_path.parent.mkdir(parents=True, exist_ok=True)
-if settings_path.exists():
-    shutil.copy(settings_path, str(settings_path) + ".furca-backup")
-settings_path.write_text(json.dumps(settings, ensure_ascii=False, indent=2), encoding="utf-8")
+if original_settings is None or settings != json.loads(original_settings):
+    settings_path.parent.mkdir(parents=True, exist_ok=True)
+    if settings_path.exists():
+        shutil.copy(settings_path, str(settings_path) + ".furca-backup")
+    settings_path.write_text(json.dumps(settings, ensure_ascii=False, indent=2), encoding="utf-8")
 HOOKREG
 
 # Профиль мог остаться на прежнем месте (~/.claude/forge/profile.md) с личными
