@@ -336,6 +336,18 @@ its work.
 `git checkout -- <file>`: restoring through git returns the file to the last commit
 together with whatever uncommitted changes of someone else's it had picked up.
 
+For an explicitly invoked corruption check, keep that pre-check source copy
+private and hash it. Refuse a concurrent source delta before mutation; require
+exactly one mutation target and changed bytes. Give each relevant Python
+subprocess a fresh private `PYTHONPYCACHEPREFIX`; `PYTHONDONTWRITEBYTECODE=1`
+prevents writes but does not prevent stale bytecode reads. Restore only when the
+current source hash matches the expected mutated bytes, then verify the restored
+hash equals the pre-check hash. On a concurrent delta, stop without overwriting
+it and retain the copy for reconciliation. Never delete another task's
+`__pycache__`. Leave ordinary test entry points, environment and cache unchanged;
+this rule adds no mandatory corruption campaign or CI flag. Method proof:
+`<forge_home>/skills/fabrica/references/direct-consumers.md#corruption-check-isolation`.
+
 Verified on live runs: someone else's file travelled into a commit with an
 unrelated message, a translation catalogue went in half-finished and unusable, and
 an executor's work on a different task went entirely under a commit message about a

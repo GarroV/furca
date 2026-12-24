@@ -712,6 +712,18 @@ Then perform every applicable step in order:
    through symlinks, built artifacts instead of source, or the wrong interpreter
    while producing plausible numbers. Exit codes cannot reveal that mismatch.
 
+   **For an explicitly invoked corruption check**, take a private pre-check source
+   copy and hash; refuse a concurrent source delta before mutation. Require exactly
+   one mutation target and changed bytes. For each relevant Python subprocess,
+   allocate a fresh private `PYTHONPYCACHEPREFIX`: `PYTHONDONTWRITEBYTECODE=1`
+   prevents writes but does not prevent stale bytecode reads. After the check,
+   restore the private copy only if the current source hash matches the expected
+   mutated bytes; otherwise stop without overwriting the concurrent delta and
+   retain the copy for reconciliation. Verify the restored hash equals the
+   pre-check hash. Never delete another task's `__pycache__`. This adds no ordinary
+   test environment/cache change, mandatory campaign or CI flag. See the
+   [method proof](references/direct-consumers.md#corruption-check-isolation).
+
    **Require executable provider/consumer contract checks** for contracts touched:
    consumer calls what is declared; provider supplies it. Missing → not accepted.
    Sole legacy exception: no contract checks exist anywhere yet; create

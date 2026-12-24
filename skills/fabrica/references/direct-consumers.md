@@ -107,3 +107,33 @@ the stand gate, with unrelated mutation files excluded. It also covers refusal
 before the general gate, explicit N/A, incomplete receipts and inert metadata.
 Set `FURCA_TEST_ROOT` to an installed runtime root to verify its checker with the
 same fixtures. No consumer project is tested by this fixture suite.
+
+## Corruption check isolation
+
+Only an explicitly invoked corruption check uses this procedure. Work in an
+exclusive source window; a hash comparison detects intervening edits, not an
+atomic filesystem lock against a writer racing the write. Save a private
+pre-check byte copy and its hash, compare the current source before mutation,
+require exactly one target and changed bytes, and record the expected mutated
+hash. If exclusive access cannot be established, stop dependent work.
+
+For every relevant Python subprocess allocate a new private temporary cache
+directory and pass its path as `PYTHONPYCACHEPREFIX` to that subprocess only.
+Reuse within that invocation is allowed; reuse across invocations is not.
+`PYTHONDONTWRITEBYTECODE=1` prevents writes but alone does not prevent reading
+existing timestamp bytecode. Do not change normal test entry points or global
+environment/cache policy, add mandatory campaigns/CI flags, or remove foreign
+`__pycache__` directories.
+
+Even after a failed check, compare current bytes with the expected mutated hash
+before restoring the private copy. A mismatch stops restoration: preserve both
+the concurrent source and private copy for reconciliation. Otherwise restore and
+verify the original hash, never restore through Git. Clean up only owned scratch
+after successful restoration.
+
+`python3 test/acceptance-evidence.test.py CorruptionMethod` uses only stdlib and
+private temporary synthetic sources. It primes timestamp bytecode, replaces
+source at identical size/mtime, demonstrates stale reads including with writes
+disabled, then reads changed source with fresh per-invocation cache namespaces.
+It checks zero/multiple targets, unchanged bytes, concurrent delta refusals and
+exact hash restoration. This proves the method, not a current product regression.
