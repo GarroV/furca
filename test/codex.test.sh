@@ -119,7 +119,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert '/hooks/keep-building.py --stop' not in stopped.stderr
     # Unknown tool payloads fail visibly, not a fake positive check.
     run(hook, ok=2, payload=base|{'tool_name':'apply_patch','tool_input':{}})
-    run(continuity+['--stop',str(project)])
+    run(continuity+['--stop',str(project),'test-codex-session'])
     assert not run(hook, payload=base|{'tool_name':'Bash','tool_input':{'command':'git add .'}})
     run(continuity+['--off'])
     settings = json.loads((codex/'hooks.json').read_text())

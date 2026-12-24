@@ -31,6 +31,7 @@ stderr, `0` отпускает. Любой сбой внутри сторожа 
 сторож не должен превращаться в заклинившую сессию.
 """
 
+import fcntl
 import hashlib
 import json
 import os
@@ -759,14 +760,35 @@ def decide(payload: dict) -> None:
     )
 
 
-def cli(args) -> int:
-    """Ручные режимы: их зовёт скилл стройки, а не харнесс."""
+def mutate_marker(args, target, path):
+    """Serialize CLI ownership comparison and mutation of this project marker."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Keep the lock inode stable, including after stop; never unlink it.
+    with path.with_suffix(".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return mutate_owned_marker(args, target, path)
+
+
+def mutate_owned_marker(args, target, path):
     mode = args[0]
-    target = project_root(args[1] if len(args) > 1 else os.getcwd())
-    path = marker_path(target)
+    marker = read_marker(path) or {}
+    if mode == "--stop" and not path.exists():
+        print(f"непрерывный режим и не был включён для {target}")
+        return 0
+    explicit = (args[2] if len(args) > 2 else "").strip()
+    source = ("CODEX_THREAD_ID" if os.environ.get("FURCA_RUNTIME") == "codex"
+              else "CLAUDE_CODE_SESSION_ID")
+    session = os.environ.get(source, "").strip()
+    owner = explicit or session
+    current = marker.get("session_id")
+    ambiguous = len(args) > 3 or bool(explicit and session and explicit != session)
+    if ambiguous or (current and current != owner):
+        print(f"marker ownership refused: owner={current or 'unknown'}; "
+              f"caller={owner or 'unknown'} (missing, ambiguous or different identity)",
+              file=sys.stderr)
+        return 1
 
     if mode == "--start":
-        marker = read_marker(path) or {}
         # Владелец маркера известен уже здесь: команду стройки зовёт сам
         # диспетчер, и харнесс кладёт id его сессии в окружение. Раньше владельцем
         # становилась «первая сессия, которая дошла до Stop-хука», а диспетчер
@@ -776,9 +798,6 @@ def cli(args) -> int:
         # сессию, которая им не занималась, и требовал у неё закоммитить чужое
         # состояние (#108). Id можно передать и третьим аргументом — это путь для
         # тестов и для запуска не из сессии.
-        owner = (args[2] if len(args) > 2 else "").strip() or os.environ.get(
-            "CLAUDE_CODE_SESSION_ID", ""
-        ).strip()
         marker.update({
             "project": str(target),
             # Каждая команда стройки — новый прогон, поэтому счётчики обнуляются.
@@ -814,6 +833,16 @@ def cli(args) -> int:
         else:
             print(f"непрерывный режим и не был включён для {target}")
         return 0
+
+
+def cli(args) -> int:
+    """Ручные режимы: их зовёт скилл стройки, а не харнесс."""
+    mode = args[0]
+    target = project_root(args[1] if len(args) > 1 else os.getcwd())
+    path = marker_path(target)
+
+    if mode in ("--start", "--stop"):
+        return mutate_marker(args, target, path)
 
     if mode == "--marker-path":
         print(path)

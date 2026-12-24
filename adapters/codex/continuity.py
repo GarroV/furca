@@ -37,9 +37,9 @@ def main():
     if mode not in ("--start", "--stop", "--status", "--marker-path"):
         print("unsupported continuity mode", file=sys.stderr)
         return 2
-    if mode == "--start" and len(args) < 3:
+    if mode in ("--start", "--stop") and len(args) < 3:
         session = os.environ.get("CODEX_THREAD_ID", "")
-        if not session:
+        if not session and mode == "--start":
             print("--start requires the Codex session id as third argument (or CODEX_THREAD_ID)", file=sys.stderr)
             return 2
         if len(args) == 1:

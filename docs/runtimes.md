@@ -8,8 +8,17 @@ FURCA uses one build process and one set of project documents with separate runt
 | `bash install.sh --runtime codex` | Codex installation | `adapters/codex/install.py` |
 | `python3 adapters/codex/install.py --check` | Verify generated artifacts and hook registrations | Source/policy hashes and exact generated output |
 | `python3 adapters/codex/continuity.py --start . "$CODEX_THREAD_ID"` | Enable continuity for this checkout and session | Codex-local marker; shared continuity policy |
-| `python3 adapters/codex/continuity.py --stop .` | Stop this checkout's continuity | Codex-local marker only |
+| `python3 adapters/codex/continuity.py --stop . "$CODEX_THREAD_ID"` | Stop this checkout's continuity | Codex-local marker only |
 | `python3 adapters/codex/continuity.py --off` | Remove this integration's hooks and markers | Other Codex hooks and all Claude settings preserved |
+
+Continuity start and stop compare the caller with the owned marker under a
+per-project CLI lock. A different, missing or conflicting caller cannot change
+an owned marker; the diagnostic names its owner. Stop without a marker is a safe
+no-op. Use the same explicit session ID for both commands, or the runtime’s
+`CODEX_THREAD_ID` (Codex) / `CLAUDE_CODE_SESSION_ID` (Claude). These environment
+sources are independent. Existing ownerless markers retain their schema and
+progress-based Stop ownership behavior; this is not cross-runtime coordination,
+stale-owner recovery, or serialization of Stop-hook decisions.
 
 ## Installation and normal use
 

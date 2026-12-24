@@ -143,7 +143,10 @@ successful preparation.
    The Stop guard holds it while actionable graph work remains; it does not
    replace work or make decisions. Before this guard, completion wakeups could
    not bridge gaps between waves with no live agents.
-   `--start` is idempotent; `--stop` disables. It holds only your session,
+   `--start` resumes only your own marker; `--stop` disables only your marker.
+   Both commands refuse another session’s owned marker and report its owner.
+   Pass the same session identity on stop as on start (or use the runtime environment).
+   `--start` is idempotent. It holds only your session,
    stays silent while agents run, and releases after stalled progress.
    **Invoke start yourself from your own session** to bind ownership from the
    environment. The old first-Stop ownership rule let a repair session seize
@@ -238,6 +241,11 @@ tooling update merely to avoid one explicitly unverified handoff.
 ## Step 1 — reconstruct state
 
 Run on **every** invocation, including the first.
+
+Before assigning or accepting work, inspect the marker reported by
+`python3 <forge_home>/hooks/keep-building.py --marker-path .`. If it belongs to
+another session, stop this invocation without changing its marker or blocks;
+coordinate ownership before proceeding. Do not take over based on marker age.
 
 1. Read canonical paths yourself: root `tasks.md`, `progress.md`;
    `docs/furca/questions.md`, `docs/furca/decisions.md`, `docs/furca/spec.md`,
