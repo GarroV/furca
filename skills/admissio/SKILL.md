@@ -122,6 +122,21 @@ it before writing or cleaning. A copy rooted in `/tmp` is valid; a shared `/tmp`
 output directory outside it is not. Cleanup stays within this copy's declared
 output directories. This is an instruction contract, not an OS access sandbox.
 
+When coverage is measured, declare its measured-file count alongside the percentage
+in the report, with the measurement scope for comparison to the previous comparable
+acceptance. A sharp file-count drop while the percentage rises is sample shrinkage
+to explain before acceptance, not evidence of improvement; missing counts leave
+that comparison unverified. This does not require enabling coverage for a bounded
+check that does not measure it, or establishing a minimum test-count gate.
+
+If a gate distinguishes files changed by the build, declare a repository-tracked,
+pinned base commit ID and compare that exact commit to the checked revision.
+Resolve the same pinned base in every copy; do not recompute it with
+`git merge-base origin/main HEAD` or another moving remote ref. Record the base
+and checked revision with the result. A missing base declaration or unavailable
+commit leaves the changed-files result unverified: stop that gate rather than
+substituting a different base or accepting an empty file list.
+
 **A report format alone is insufficient: a gate must fail on its own.** This rule
 was already documented yet failed in practice: a project with 2800 tests stayed
 green for six months with 339 database checks unexecuted because credentials were
