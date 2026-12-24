@@ -444,8 +444,18 @@ prevent two chains from sharing a parent and creating two schema heads that
 cannot apply after merge. Consumers depend on the schema-owner task in the graph.
 If already diverged, use an empty merge migration and explain why in the file.
 
-A block is ready only when **all** dependencies of its tasks are `done`.
-Launch multiple ready blocks in parallel within capacity; model idleness is costly.
+**Select ready tasks, then group their block assignments.** A `todo` task is
+eligible when its own dependencies are `done` and its admission gates pass.
+One eligible task makes its block eligible for that ready subset; do not wait
+for every task in the block. Name the selected task IDs in the brief/assignment,
+leave other tasks blocked by their actual dependencies, and retain one owner
+for the block. For example, dispatch A1 now when it is ready even if A2 in the
+same block waits for B; completing B makes A2 eligible for the later handoff.
+Capacity/width, resources, exclusions, explicit approvals, worktree readiness,
+state integrity and owner/session/assignment correlation still gate dispatch.
+Launch eligible block assignments within those limits. Subset completion is
+not whole-block acceptance: all remaining required tasks and the full block
+Definition of Done still need completion and verification.
 
 **No launched wave means a failed run, not caution.** On 17.09.2026 two live
 builds repeatedly justified no launches by window/model costs. Policy penalized
@@ -884,9 +894,19 @@ Then perform every applicable step in order:
    Use the actual tracker and accepted task IDs. Only exit 0/`status: verified`
    authorizes link use. `unconfirmed` leaves tracker work incomplete without
    blocking independent product work.
-9. Find newly ready blocks and **launch in this same turn** (step 2).
-   Do not yield between accepted and next launched. Intention alone is not a
-   launch; continuity only recovers the mistake at the cost of another turn.
+9. Recompute newly ready task rows and **dispatch in this same turn** (step 2).
+   For a block already owned, send the newly ready task IDs to its current owned
+   assignment through the runtime-supported handoff/resume route, preserving
+   owner/session/assignment correlation. Reread task status and pending handoff
+   records first: repeated completion of B must not dispatch A2 twice or create
+   a second block owner. A queued message is not execution proof; record actual
+   admission/start or work evidence for those task IDs before claiming execution.
+   If the owner is absent or cannot receive work, record the facts and use only
+   the existing authorized runtime-specific resume path from saved project state.
+   Its continuation rules remain authoritative, including a fresh named role
+   where required; marker age is not takeover permission. Reapply the existing
+   dispatch/admission gates and immediate state-integrity checks. Do not yield
+   between acceptance and the next permitted dispatch; intention is not a launch.
 
 A failed item means not accepted. Return a concrete discrepancy list; do not mark
 the block's tasks done.
