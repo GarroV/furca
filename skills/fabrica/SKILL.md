@@ -291,6 +291,7 @@ Run on **every** invocation, including the first.
    empty/invalid contracts. Other blocks can continue.
 4. Before launches run `bash <forge_home>/test/state-format.test.sh <путь к проекту>`.
    Red graph integrity means stop, repair, log; dangling dependencies can wait forever.
+   For a proven registration-only discrepancy, use the bounded policy below.
 5. **If missing, append the compatibility format marker before launching:**
 
    ```
@@ -320,6 +321,30 @@ Run on **every** invocation, including the first.
    not covered. Verify `pmset -g assertions` includes your process's
    `PreventUserIdleSystemSleep`.
 10. Log a `[dispatcher]` entry with starting task counts/statuses and ready blocks.
+
+### Mid-build block registration
+
+Immediately after creating or changing a block's registration, reconcile its
+`docs/furca/blocks/<name>.md`, `docs/furca/plan.md` entry and `tasks.md` graph rows,
+then run both existing checks against the current consumer project:
+
+```bash
+bash <forge_home>/test/package.test.sh <путь к проекту>
+bash <forge_home>/test/state-format.test.sh <путь к проекту>
+```
+
+Run at this mutation boundary, before affected dispatch or acceptance, including
+registration edits made during acceptance; do not wait for another top-level
+invocation. Pass the actual project path: no-argument fixture/self-test success
+does not validate its graph. Inspect both results. A missing plan entry or graph
+task holds the affected block and its dependents until repaired and both checks
+pass on the updated state. Log the concrete failure and repair. Continue
+unrelated ready blocks only when the failure is demonstrably confined to that
+registration and their unchanged contracts/dependencies remain valid; an unknown
+scope or other graph-integrity failure still stops dependent dispatch/acceptance.
+This adds no ordinary product test/environment change or full-suite requirement.
+Repository method proof: `python3 test/block-registration.test.py` uses disposable
+documents and simulated launch decisions, not real consumer builds.
 
 ## Step 2 — select work
 
@@ -558,6 +583,9 @@ tokens while waiting. For filesystem markers, commits, or ports use `Monitor`
 with an until-loop, not backgrounded `sleep`. Two unchanged turns are polling, not work.
 
 ## Step 3 — block acceptance
+
+If block registration changed mid-build, apply **Mid-build block registration**
+above before accepting the affected block, including changes made in this step.
 
 **Focused direct consumers.** For a changed public API or shared source file/anchor
 read or patched by tests (even with unchanged public API), first follow
