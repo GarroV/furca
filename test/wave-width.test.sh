@@ -17,6 +17,9 @@ set -uo pipefail
 FURCA_HOME="$(cd "$(dirname "$0")/.." && pwd)"
 GUARD="$FURCA_HOME/hooks/guard-wave-width.py"
 KEEP="$FURCA_HOME/hooks/keep-building.py"
+# Маркер стройки привязан к сессии (marker ownership): идентификатор окружающей
+# сессии конфликтует с явным `s1` и роняет прогон внутри Claude Code/Codex.
+unset CLAUDE_CODE_SESSION_ID CODEX_THREAD_ID
 export HOME="$(mktemp -d)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$HOME" "$WORK"' EXIT

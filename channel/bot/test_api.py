@@ -133,14 +133,16 @@ class TestAckProtectsForeignAnswers(ApiTestCase):
         self.assertEqual(response.status, 200)
         self.assertEqual(body["acked"], 1)
 
-    async def test_client_without_a_project_still_acks(self):
+    async def test_client_without_a_project_cannot_ack_addressed_reply(self):
         row_id = await db.save_inbound(self.pool, 1, 72, "ответ", project="shop")
 
         response = await self.client.post("/ack", json={"ids": [row_id]}, headers=AUTH)
         body = await response.json()
 
-        self.assertEqual(response.status, 200)
-        self.assertEqual(body["acked"], 1)
+        self.assertEqual(response.status, 409)
+        self.assertEqual(body["rejected"], [row_id])
+        still_waiting = await db.pending_inbound(self.pool, project="shop")
+        self.assertEqual([row["text"] for row in still_waiting], ["ответ"])
 
     async def test_malformed_body_is_refused(self):
         response = await self.client.post("/ack", json={"ids": "1,2"}, headers=AUTH)
