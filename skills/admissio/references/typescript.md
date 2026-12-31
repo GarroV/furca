@@ -24,6 +24,26 @@ and budget before wiring commands into CI or pre-push.
 | Dead code | `knip` | workspaces, CI annotations, gradual adoption |
 | Boundaries | `depcruise apps packages` | `dependency-cruiser`, or `eslint-plugin-boundaries` for editor diagnostics |
 
+**The formatter must not touch FURCA state files.** Their row formats are
+parsed by scripts, and `prettier --write .` rewrites markdown tables (it once
+detached the data rows of `questions.md` from their header with a blank line).
+Install `.prettierignore` together with Prettier:
+
+```text
+tasks.md
+progress.md
+questions.md
+decisions.md
+CHANGELOG.md
+docs/furca/
+```
+
+**Run the gates over the files already in the repository** right after wiring
+them, and require green (except checks that must be red on an empty project;
+name them). A format gate that was only proven to fail on "nothing to check" can
+sit red on dozens of existing files from the day it is installed, unnoticed
+because no code existed and nobody called `scripts/check`.
+
 ## Rules that belong in configuration rather than prose
 
 Each row replaces a paragraph of machine-enforceable project prose. Do not

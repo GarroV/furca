@@ -334,6 +334,8 @@ Use `spec`. Fill `<forge_home>/templates/` without renaming or discarding sectio
    Derive boundaries from the block graph. Declare the machine-readable report
    format/path and configure tests to write it now, not after initial blocks
    were accepted using only exit codes.
+   After wiring, run every installed gate once over the files already in the
+   repository and require green; a gate never run on real files is not installed.
 
    Create one executable repository entry point, **`scripts/check`**, choosing
    declared profiles and writing a machine report with profile and composition.
