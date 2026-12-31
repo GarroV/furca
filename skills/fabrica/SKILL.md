@@ -359,7 +359,7 @@ pass on the updated state. Log the concrete failure and repair. Continue
 unrelated ready blocks only when the failure is demonstrably confined to that
 registration and their unchanged contracts/dependencies remain valid; an unknown
 scope or other graph-integrity failure still stops dependent dispatch/acceptance.
-This adds no ordinary product test/environment change or full-suite requirement.
+This adds no ordinary product test or environment change or full-suite requirement.
 Repository method proof: `python3 test/block-registration.test.py` uses disposable
 documents and simulated launch decisions, not real consumer builds.
 
@@ -718,6 +718,16 @@ Then perform every applicable step in order:
    found in a parallel-build week. Live runs instead caught deployment failures,
    502s, and a Cyrillic installer failure missed by `bash -n`; fresh diff review
    helped too. Direct-consumer checks remain necessary because blocks can break neighbors.
+
+   **Refresh the dispatcher's own copy after a merge that touched dependencies.**
+   If the merged diff changed a dependency file (`package.json`, a lockfile,
+   `pyproject.toml`, `requirements*.txt`, `go.mod`, etc.), bring the main
+   copy's environment up with the project's canonical command (`npm ci`, ...)
+   **before** running gates or pushing. Otherwise the pre-push hook runs
+   in a copy without the new packages, goes red, and blocks the push with only
+   `failed to push some refs`, which looks like a branch divergence; a green
+   fresh clone next to a red main copy is this symptom, not a broken block
+   (20.09.2026: four packages added by one block, five red checks).
 
    Clone main to a temporary directory:
    `git clone <путь к основной копии> <временный каталог>`.
