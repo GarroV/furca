@@ -29,7 +29,7 @@ inaccessible, invalid or unsafe routing exits 1 (`status: unconfirmed`) before
 any issue read/write. No fallback to the product repo, no retry or cached success.
 Configuration is not authorization to write or to access another owner's repo.
 
-`check-tracker-issues.py <source project> [--repo owner/tracker] [--tasks T001,T002]`
+`check-tracker-issues.py <source project> [--repo <owner>/<tracker>] [--tasks T001,T002]`
 uses this same resolver and scoped issue reader. `--repo` is an optional assertion,
 not an override. Own task identity still requires a unique exact `Tnnn:` title
 and the row's own number; dependency IDs never establish identity. Check immediately

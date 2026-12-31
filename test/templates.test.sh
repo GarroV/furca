@@ -148,7 +148,7 @@ check_template retro.md \
 # который никто не читает, а шероховатости встречают следующий проект заново.
 # Имя конкретного репозитория здесь НЕ проверяется намеренно: оно определяется из
 # remote и не должно быть зашито в ядро (иначе чужой форк пишет в чужой беклог).
-grep -qF "backlog of **the system's own" "$TEMPLATES_DIR/retro.md" || {
+grep -qF "**configured system tracker**" "$TEMPLATES_DIR/retro.md" || {
   echo "FAIL: retro.md — не сказано, что пункты уходят задачами в беклог самой системы, а не проекта"
   exit 1
 }
@@ -319,7 +319,7 @@ declare -a BRIEF_RULES=(
   'subagent_type: optio'                 # делегирование механики — предписание, а не разрешение
   'all four'                             # условия делегирования проверяемы, а не «когда сочтёшь нужным»
   'executor'                             # по каждой задаче отмечается, кем она сделана
-  'dispatcher prepares the test-run environment'  # агент не заводит второе окружение в своей копии
+  'Readiness before dispatch:'  # агент не заводит второе окружение в своей копии
   'git add -A`'                          # запрещён всегда, а не только при живом исполнителе
   'git diff --cached --name-only'        # состав индекса сверяется до коммита
   'HEAD` is where you left it'           # после возврата исполнителя HEAD обязан стоять на месте
@@ -342,8 +342,8 @@ declare -a BRIEF_RULES=(
   'stand directory}}'                    # каталог копии на площадке свой на блок, как и имя compose-проекта
   'Code gets there through git'          # стенд на площадке гоняет запушенное, а не то, что на диске
   'Only ports come to this machine'      # сюда — только проброс портов, стенд здесь не встаёт даже на один прогон
-  '-O exit {{stand host}}'               # проброс закрывается через сокет, а не kill по порту
-  'defect in how your copy was prepared'  # объявленная команда не стартует — дефект подготовки копии, не повод собирать свою
+  '-O exit {{stand host shell argument}}'               # проброс закрывается через сокет, а не kill по порту
+  'Do not substitute an interpreter'  # объявленная команда не стартует — дефект подготовки копии, не повод собирать свою
   'never one you did not'                 # kill по слушателю порта базы кладёт демон Docker со всеми контейнерами машины
   'carries placeholders, not live secrets'
   'prove the copy is idle' # боевой секрет не уезжает в копии блоков и в журналы агентов

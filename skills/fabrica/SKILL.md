@@ -359,7 +359,7 @@ pass on the updated state. Log the concrete failure and repair. Continue
 unrelated ready blocks only when the failure is demonstrably confined to that
 registration and their unchanged contracts/dependencies remain valid; an unknown
 scope or other graph-integrity failure still stops dependent dispatch/acceptance.
-This adds no ordinary product test/environment change or full-suite requirement.
+This adds no ordinary product test or environment change or full-suite requirement.
 Repository method proof: `python3 test/block-registration.test.py` uses disposable
 documents and simulated launch decisions, not real consumer builds.
 
